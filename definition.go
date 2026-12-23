@@ -1,0 +1,116 @@
+package publicsite
+
+import (
+	"webtyp.com/input"
+	"webtyp.com/model"
+)
+
+// Theme names supported by publicsite.
+const (
+	ThemeLanding = "landing"
+)
+
+// Section kind codes: the closed list of page templates a section can be. Each one is drawn by one builder of
+// webtyp/layout/landing (render.go); a kind that nothing draws is never offered.
+const (
+	SectionHero     = "hero"     // full-bleed photo slides with the main headline and one call to action
+	SectionAbout    = "about"    // story text beside one photo
+	SectionServices = "services" // cards of the public services or specialties (from Source)
+	SectionTeam     = "team"     // cards of the public team (from Source)
+	SectionHours    = "hours"    // opening hours and contact details (from Source)
+	SectionCustom   = "custom"   // free text block
+)
+
+// SettingsModel holds the public website configuration of one tenant: domain, theme, SEO description and publish
+// state. The page itself — hero headline included — is its sections (SectionModel). One row per tenant (like organization.ProfileModel).
+var SettingsModel = model.Definition{
+	Name:    "public_site_settings",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:   model.Create | model.Read | model.Update,
+	Rules: model.Rules{
+		Create: model.AddMyBusinessRule,
+		Read:   model.HaveNoBusinessRule,
+		Update: model.HaveNoBusinessRule,
+	},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
+		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "domain", Type: input.Text(), Label: "Domain", Help: "Public domain without https://, e.g. example.com.", NotNull: true, Item: model.ItemLabel,
+			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-'}, Minimum: 3, Maximum: 120}},
+		{Name: "theme", Type: input.Text(), Label: "Theme", Help: "Visual theme package name (default: landing).", NotNull: true, Item: model.ItemBadge,
+			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}, Minimum: 2, Maximum: 40}},
+		{Name: "meta_description", Type: input.Textarea(), Label: "SEO description", Help: "Summary used by search engines, Open Graph previews and llms.txt.", OmitEmpty: true, Item: model.ItemDescription},
+		{Name: "publish_repo", Type: input.Text(), Label: "Publish repository", Help: "Optional Git repository URL where sitepub pushes the static site.", OmitEmpty: true,
+			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-', '/', ':', '_', '@'}, Minimum: 4, Maximum: 200}},
+		{Name: "is_published", Type: input.Checkbox(), Label: "Published", Help: "Turn on to generate and publish the public site when public data changes."},
+		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
+	},
+}
+
+// SectionModel is one block of the public website: which template it uses (kind), its texts, its place in the page
+// (position) and whether it shows. The page is drawn by walking the visible sections in position order, so adding a
+// block is adding a row and choosing its template. Its photos are ImageModel rows.
+var SectionModel = model.Definition{
+	Name:    "public_site_section",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:   model.Create | model.Read | model.Update | model.Delete,
+	Rules: model.Rules{
+		Create: model.AddMyBusinessRule,
+		Read:   model.HaveNoBusinessRule,
+		Update: model.AddMyBusinessRule,
+		Delete: model.AddMyBusinessRule,
+	},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
+		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "kind", Type: input.Select(), Label: "Section type", Help: "The ready-made template this section uses.", NotNull: true, Item: model.ItemBadge},
+		{Name: "title", Type: input.Text(), Label: "Title", NotNull: true, Item: model.ItemLabel,
+			Permitted: model.Permitted{Letters: true, Tilde: true, Numbers: true, Spaces: true, Extra: []rune{'.', ',', '-', '!', '?', ':', '(', ')'}, Minimum: 1, Maximum: 120}},
+		{Name: "subtitle", Type: input.Text(), Label: "Subtitle", OmitEmpty: true, Item: model.ItemDescription,
+			Permitted: model.Permitted{Letters: true, Tilde: true, Numbers: true, Spaces: true, Extra: []rune{'.', ',', '-', '!', '?', ':', '(', ')'}, Minimum: 1, Maximum: 200}},
+		{Name: "body", Type: input.Textarea(), Label: "Content", Help: "Optional text for about or custom sections.", OmitEmpty: true},
+		{Name: "position", Type: input.Number(), Label: "Order", Help: "Place of the section in the page: lower numbers go first.", OmitEmpty: true},
+		{Name: "is_visible", Type: input.Checkbox(), Label: "Visible", Help: "Show this section on the public website."},
+		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
+	},
+}
+
+// ImageModel is one photo of a section, dropped on the section's own form: the slides of a hero, the picture beside an
+// about text. Photos show in the order they were added; a file is kept only when its row is created, so changing a
+// photo is deleting it and adding another.
+var ImageModel = model.Definition{
+	Name:    "public_site_image",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:   model.Create | model.Read | model.Delete,
+	Rules: model.Rules{
+		Create: model.HaveNoBusinessRule,
+		Read:   model.AddMyBusinessRule,
+		Delete: model.HaveNoBusinessRule,
+	},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
+		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "section_id", Type: model.Text(), Ref: &SectionModel, DB: &model.FieldDB{RefColumn: "id"}, NotNull: true, ShownInParentForm: true},
+		{Name: "file", Type: input.ImageFile(4 << 20), Label: "Photos", Help: "PNG, JPEG or WebP up to 4 MB. Wide photos fill a hero best.", Item: model.ItemLabel},
+		{Name: "file_type", Type: model.Text(), ServerOnly: true},
+		{Name: "created_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
+	},
+}
+
+// Definition is the module declaration mounted by appkit.App.Modules.
+//
+//	appkit.App{Modules: []model.ModuleDefinition{publicsite.Definition /* , … */}}
+var Definition = model.ModuleDefinition{
+	Name:     "publicsite",
+	Entities: []model.Definition{SettingsModel, SectionModel, ImageModel},
+}
+
+// Domain errors.
+const (
+	ErrNoDB               model.Invalid  = "publicsite: database is required"
+	ErrNoIDs              model.Invalid  = "publicsite: id generator is required"
+	ErrNoTenant           model.Invalid  = "publicsite: tenant is required"
+	ErrSettingsExists     model.Conflict = "publicsite: site settings are entered only once; edit them instead"
+	ErrInvalidSectionKind model.Invalid  = "publicsite: unsupported section type"
+	ErrSectionHasImages   model.Conflict = "publicsite: delete the photos of this section before deleting it"
+)

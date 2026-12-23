@@ -1,0 +1,136 @@
+package seed
+
+import (
+	_ "embed"
+
+	"webtyp.com/crud"
+	"webtyp.com/model"
+	"webtyp.com/publicsite"
+	"webtyp.com/router"
+)
+
+// demoUser is who uses the standalone demo (its only DemoCase) and who uploads the demo data.
+const demoUser = "demo-user"
+
+// DemoTenant is the tenant id used by the standalone demo.
+const DemoTenant = "demo-tenant"
+
+// DemoSnapshot returns realistic generic public data (organization, specialties, team, hours)
+// for previewing the public website in standalone demos without importing other modules.
+func DemoSnapshot() publicsite.Snapshot {
+	return publicsite.Snapshot{
+		Brand: publicsite.BrandInfo{
+			Name:    "Centro Médico del Sur",
+			Address: "Av. Libertad 420, Piso 2",
+			Phone:   "+56 42 200 1100",
+			Email:   "contacto@centrosur.example",
+			Website: "https://centrosur.example",
+		},
+		PrimaryColor: "#0f6b5b",
+		AccentColor:  "#c88a2e",
+		Specialties: []publicsite.ServiceItem{
+			{Name: "Medicina General", Image: "/img/about-care.jpg", Description: "Consultas preventivas, control crónico y atención cercana para toda la familia."},
+			{Name: "Odontología y Ortodoncia", Image: "/img/specialty-dental.jpg", Description: "Diagnóstico digital, rehabilitación oral y ortodoncia en un espacio luminoso."},
+			{Name: "Cardiología y Diagnóstico", Image: "/img/specialty-diagnostics.jpg", Description: "Evaluación cardiovascular, electrocardiogramas y ecografías con resultados oportunos."},
+			{Name: "Atención Integral", Image: "/img/hero-clinic.jpg", Description: "Recepción ágil, espacios pensados para tu tranquilidad y horarios actualizados."},
+		},
+		Team: []publicsite.PersonItem{
+			{Name: "Dra. Carolina Fuentes", Specialty: "Medicina General"},
+			{Name: "Dr. Alejandro Morales", Specialty: "Cardiología"},
+			{Name: "Dra. Sofía Valenzuela", Specialty: "Pediatría"},
+			{Name: "Dr. Matías Rojas", Specialty: "Odontología"},
+			{Name: "Dra. Valentina Paredes", Specialty: "Oftalmología"},
+			{Name: "TM. Diego Herrera", Specialty: "Imagenología"},
+		},
+		Hours: []publicsite.HoursItem{
+			{Days: "Lunes", Hours: "08:00 a 18:00"},
+			{Days: "Martes", Hours: "08:00 a 18:00"},
+			{Days: "Miércoles", Hours: "08:00 a 18:00"},
+			{Days: "Jueves", Hours: "08:00 a 18:00"},
+			{Days: "Viernes", Hours: "08:00 a 17:30"},
+			{Days: "Sábado", Hours: "08:30 a 13:00"},
+		},
+	}
+}
+
+type demoSource struct{}
+
+func (demoSource) LoadPublicSnapshot() (publicsite.Snapshot, error) {
+	return DemoSnapshot(), nil
+}
+
+// Demo photos uploaded to the sections, as a clinic would from each section's form.
+var (
+	//go:embed demo_hero_1.jpg
+	demoHero1 []byte
+	//go:embed demo_hero_2.jpg
+	demoHero2 []byte
+	//go:embed demo_about.jpg
+	demoAbout []byte
+)
+
+// demoSection is one section of the demo page and the photos uploaded to it.
+type demoSection struct {
+	section publicsite.Section
+	photos  [][]byte
+}
+
+// demoPage is the demo landing, top to bottom: every template once, in position order.
+func demoPage() []demoSection {
+	return []demoSection{
+		{section: publicsite.Section{Kind: publicsite.SectionHero, Title: "Salud cercana, clara y sin filas",
+			Subtitle: "Especialidades médicas, profesionales dedicados y horarios actualizados en tiempo real desde nuestra plataforma."},
+			photos: [][]byte{demoHero1, demoHero2}},
+		{section: publicsite.Section{Kind: publicsite.SectionAbout, Title: "Nuestra historia y compromiso",
+			Subtitle: "Más de 15 años acompañando a las familias con medicina de calidad y trato humano.",
+			Body:     "Combinamos tecnología diagnóstica moderna con un equipo clínico cercano. Cada horario, especialidad y profesional que ves en este sitio se actualiza automáticamente desde nuestro sistema interno."},
+			photos: [][]byte{demoAbout}},
+		{section: publicsite.Section{Kind: publicsite.SectionServices, Title: "Especialidades"}},
+		{section: publicsite.Section{Kind: publicsite.SectionTeam, Title: "Nuestro equipo"}},
+		{section: publicsite.Section{Kind: publicsite.SectionHours, Title: "Horarios y contacto"}},
+	}
+}
+
+// Load populates the module's in-memory database with the demo settings, the page sections and their photos.
+func Load(m *publicsite.Module) error {
+	m.WithSource(demoSource{})
+	c := crud.LoopbackActingAs(nil, demoUser, m)
+
+	var outSettings publicsite.Settings
+	var err error
+	c.Call(crudOp(publicsite.SettingsModel.Name, model.Create), &crud.CreateArgs{
+		Records: []model.Model{&publicsite.Settings{
+			Domain:          "centrosur.example",
+			Theme:           publicsite.ThemeLanding,
+			MetaDescription: "Centro Médico del Sur: medicina general, odontología, cardiología, oftalmología y laboratorio.",
+			IsPublished:     true,
+		}},
+	}, &outSettings, func(e error) { err = e })
+	if err != nil {
+		return err
+	}
+
+	sender := c.(router.FileSender)
+	for i, d := range demoPage() {
+		sec := d.section
+		sec.Position = int64(i + 1)
+		sec.IsVisible = true
+		var created publicsite.Section
+		c.Call(crudOp(publicsite.SectionModel.Name, model.Create), &crud.CreateArgs{Records: []model.Model{&sec}}, &created, func(e error) { err = e })
+		if err != nil {
+			return err
+		}
+		for _, photo := range d.photos {
+			row := &publicsite.Image{SectionId: created.Id}
+			sender.SendFile(crudOp(publicsite.ImageModel.Name, model.Create), row, photo, row, func(e error) { err = e })
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func crudOp(entity string, action model.Action) router.Operation {
+	return router.Operation{Module: publicsite.ModelName, Entity: entity, Action: action}
+}
