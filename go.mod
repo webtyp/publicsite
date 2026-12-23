@@ -21,7 +21,7 @@ require (
 	webtyp.com/model v0.2.38
 	webtyp.com/orm v0.12.82
 	webtyp.com/router v0.5.30
-	webtyp.com/sitepub v0.0.13
+	webtyp.com/sitepub v0.0.14
 	webtyp.com/storage v0.2.17
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.9
@@ -45,7 +45,7 @@ require (
 	webtyp.com/document v0.0.7 // indirect
 	webtyp.com/filetype v0.1.5 // indirect
 	webtyp.com/font v0.0.8 // indirect
-	webtyp.com/git v0.0.13 // indirect
+	webtyp.com/git v0.0.14 // indirect
 	webtyp.com/js v0.1.14 // indirect
 	webtyp.com/json v0.5.40 // indirect
 	webtyp.com/msgtype v0.1.2 // indirect
