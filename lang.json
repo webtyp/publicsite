@@ -16,6 +16,7 @@
     "Place of the section in the page: lower numbers go first.": ["Lugar de la sección en la página: los números menores van primero.", "", "", "", "", "", "", ""],
     "Public domain without https://, e.g. example.com.": ["Dominio público sin https://, ej. ejemplo.cl.", "", "", "", "", "", "", ""],
     "Public site": ["Sitio público", "", "", "", "", "", "", ""],
+    "Public website": ["Sitio web público", "公共网站", "सार्वजनिक वेबसाइट", "الموقع العام", "Site público", "Site public", "Öffentliche Website", "Публичный сайт"],
     "Publish repository": ["Repositorio de publicación", "", "", "", "", "", "", ""],
     "Published": ["Publicado", "", "", "", "", "", "", ""],
     "SEO description": ["Descripción SEO", "", "", "", "", "", "", ""],

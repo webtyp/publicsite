@@ -13,3 +13,4 @@
 | [TestSectionWithPhotos_IsNotDeleted](../tests/sections_test.go) | A section that still has photos is refused on delete; one without photos is deleted |
 | [TestPublishNow_ShipsEverySectionPhoto](../tests/sections_test.go) | The published static site carries every uploaded photo under img/ and index.html points at it |
 | [TestSectionPhotos_ListOnlyTheirOwn](../tests/sections_test.go) | A read filtered by section returns only its photos; an unfiltered read returns every photo of the site |
+| [TestSitePage_FramedByItsOwnOriginOnly](../tests/serve_test.go) | The site page may be framed by the app's own origin (the panel's live preview) and by no other: frame-ancestors 'self' with X-Frame-Options SAMEORIGIN |

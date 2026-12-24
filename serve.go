@@ -4,10 +4,18 @@ import (
 	"webtyp.com/crud"
 	"webtyp.com/model"
 	"webtyp.com/router"
+	"webtyp.com/router/security"
 )
 
 // PublicSitePrefix is the default URL prefix where MountPublicSite serves the live public website.
 const PublicSitePrefix = "/site"
+
+// sitePolicy is the security policy of the site's page: the hardened default (no script of its own runs there; its
+// JSON-LD is data) with one allowance, being framed by the app's own origin, for the admin preview.
+var sitePolicy = security.Policy{}.AllowFrameAncestors(sameOrigin)
+
+// sameOrigin is the frame-ancestors source of the app's own origin.
+const sameOrigin = "'self'"
 
 // imagePath is where, under PublicSitePrefix, the live site serves a section photo (ImageURL).
 const imagePath = "/img"
@@ -29,8 +37,10 @@ func (m *Module) MountPublicSite(r router.Router) {
 		ctx.WriteStatus(200)
 		_, _ = ctx.Write([]byte(SiteHTML(snap)))
 	}
-	r.PublicAsset(PublicSitePrefix, serveHTML)
-	r.PublicAsset(PublicSitePrefix+"/", serveHTML)
+	// The admin panel shows this page in a frame (ui.LivePreview): the page may be framed by its own origin only.
+	framed := sitePolicy.Middleware()(serveHTML)
+	r.PublicAsset(PublicSitePrefix, framed)
+	r.PublicAsset(PublicSitePrefix+"/", framed)
 
 	// A section photo, by id: public like the page that shows it, read through the entity's own file operation.
 	r.PublicAsset(PublicSitePrefix+imagePath, func(ctx router.Context) {

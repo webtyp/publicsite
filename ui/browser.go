@@ -9,9 +9,24 @@ import (
 	"webtyp.com/view"
 )
 
-// Screens declares the public website administration screens (site settings and sections).
+// Screens declares the public website screens of an app: the live preview (PreviewID), drawn by the server with
+// the app's real data, then site settings and sections. The preview reloads whenever a save of settings, sections or
+// photos is confirmed, and each time its screen opens (data of other modules may have changed meanwhile).
 func Screens(d view.BrowserDeps) []view.Screen {
-	return adminScreens(settingsView(d.Caller), sectionsView(d.Caller))
+	settings, sections, photos := settingsView(d.Caller), sectionsView(d.Caller), photosView(d.Caller)
+	live := NewLivePreview()
+	settings.OnChange(live.Activate)
+	sections.OnChange(live.Activate)
+	photos.OnChange(live.Activate)
+	preview := view.Screen{
+		ID:          PreviewID,
+		Label:       PreviewLabel,
+		Icon:        globe.Ref.ID(),
+		Help:        descPreview,
+		Permission:  model.ResourceOf(&publicsite.SettingsModel),
+		PrimaryCard: live,
+	}
+	return append([]view.Screen{preview}, adminScreens(settings, sections)...)
 }
 
 // ScreensWithPreview includes the live website preview screen first, followed by Settings and Sections.
