@@ -91,7 +91,12 @@ func (m *Module) PublishNow(reason string) error {
 	if err != nil {
 		return err
 	}
-	return m.publisher.Publish(snap.Settings.PublishRepo, append(BuildArtifacts(snap, cssText), images...), reason)
+	files := images
+	if m.script != "" {
+		snap.ScriptURL = "/" + staticScriptPath
+		files = append(files, Artifact{Path: staticScriptPath, Content: []byte(m.script)})
+	}
+	return m.publisher.Publish(snap.Settings.PublishRepo, append(BuildArtifacts(snap, cssText), files...), reason)
 }
 
 // WatchPublicModules subscribes to crud change events for publicsite's own tables and every entity in modules

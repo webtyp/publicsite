@@ -60,3 +60,20 @@ func indexOf(s, sub string) int {
 	}
 	return -1
 }
+
+// scriptPath is where, under PublicSitePrefix, the live site serves its components' script (WithScript); the
+// published static site keeps it next to index.html as staticScriptPath.
+const (
+	scriptPath       = "/site.js"
+	staticScriptPath = "site.js"
+)
+
+// WithScript attaches the JavaScript the site's components need on the page — the mobile menu's toggle
+// (sitescript.Code, on the server). The page is rendered on the server and carries no app bundle; the script is
+// served as a file of the site, never inline, because the page's CSP allows scripts only from 'self'.
+//
+//	m.WithScript(sitescript.Code())
+func (m *Module) WithScript(code string) *Module {
+	m.script = code
+	return m
+}

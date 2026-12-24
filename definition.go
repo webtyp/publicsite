@@ -44,6 +44,8 @@ var SettingsModel = model.Definition{
 			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-'}, Minimum: 3, Maximum: 120}},
 		{Name: "theme", Type: input.Text(), Label: "Theme", Help: "Visual theme package name (default: landing).", NotNull: true, Item: model.ItemBadge,
 			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}, Minimum: 2, Maximum: 40}},
+		{Name: "known_as", Type: input.Text(), Label: "Also known as", Help: "Another name people use for the place, e.g. what the city calls it: shown under the name in the site header and given to search engines, so a search for either name finds the site.", OmitEmpty: true,
+			Permitted: model.Permitted{Letters: true, Numbers: true, Spaces: true, Tilde: true, Extra: []rune{'.', ',', '-', '\''}, Minimum: 2, Maximum: 80}},
 		{Name: "meta_description", Type: input.Textarea(), Label: "SEO description", Help: "Summary used by search engines, Open Graph previews and llms.txt.", OmitEmpty: true, Item: model.ItemDescription},
 		{Name: "publish_repo", Type: input.Text(), Label: "Publish repository", Help: "Optional Git repository URL where sitepub pushes the static site.", OmitEmpty: true,
 			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-', '/', ':', '_', '@'}, Minimum: 4, Maximum: 200}},

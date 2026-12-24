@@ -14,6 +14,7 @@ type Settings struct {
 	TenantId string
 	Domain string
 	Theme string
+	KnownAs string
 	MetaDescription string
 	PublishRepo string
 	PrimaryColor string
@@ -26,7 +27,7 @@ func (m *Settings) ModelName() string { return "public_site_settings" }
 
 func (m *Settings) Schema() []model.Field { return SettingsModel.Fields }
 
-func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.MetaDescription, &m.PublishRepo, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.UpdatedAt)} }
+func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.KnownAs, &m.MetaDescription, &m.PublishRepo, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.UpdatedAt)} }
 
 func (m *Settings) IsNil() bool { return m == nil }
 
@@ -35,6 +36,7 @@ func (m *Settings) EncodeFields(w model.FieldWriter) {
 	w.String("tenant_id", m.TenantId)
 	w.String("domain", m.Domain)
 	w.String("theme", m.Theme)
+	if m.KnownAs != "" { w.String("known_as", m.KnownAs) }
 	if m.MetaDescription != "" { w.String("meta_description", m.MetaDescription) }
 	if m.PublishRepo != "" { w.String("publish_repo", m.PublishRepo) }
 	if m.PrimaryColor != "" { w.String("primary_color", m.PrimaryColor) }
@@ -48,6 +50,7 @@ func (m *Settings) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
 	if v, ok := r.String("domain"); ok { m.Domain = v }
 	if v, ok := r.String("theme"); ok { m.Theme = v }
+	if v, ok := r.String("known_as"); ok { m.KnownAs = v }
 	if v, ok := r.String("meta_description"); ok { m.MetaDescription = v }
 	if v, ok := r.String("publish_repo"); ok { m.PublishRepo = v }
 	if v, ok := r.String("primary_color"); ok { m.PrimaryColor = v }
@@ -83,6 +86,7 @@ var Settings_ = struct {
 	TenantId string
 	Domain string
 	Theme string
+	KnownAs string
 	MetaDescription string
 	PublishRepo string
 	PrimaryColor string
@@ -94,6 +98,7 @@ var Settings_ = struct {
 	TenantId: "tenant_id",
 	Domain: "domain",
 	Theme: "theme",
+	KnownAs: "known_as",
 	MetaDescription: "meta_description",
 	PublishRepo: "publish_repo",
 	PrimaryColor: "primary_color",

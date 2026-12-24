@@ -14,3 +14,7 @@
 | [TestPublishNow_ShipsEverySectionPhoto](../tests/sections_test.go) | The published static site carries every uploaded photo under img/ and index.html points at it |
 | [TestSectionPhotos_ListOnlyTheirOwn](../tests/sections_test.go) | A read filtered by section returns only its photos; an unfiltered read returns every photo of the site |
 | [TestSitePage_FramedByItsOwnOriginOnly](../tests/serve_test.go) | The site page may be framed by the app's own origin (the panel's live preview) and by no other: frame-ancestors 'self' with X-Frame-Options SAMEORIGIN |
+| [TestKnownAsNameReachesTheHeaderTitleAndSearchEngines](../tests/known_as_test.go) | Settings `KnownAs: "El Hospitalito"` → under the brand in the header, page title `Name · El Hospitalito`, JSON-LD `alternateName`, llms.txt; without it the title is the name alone |
+| [TestSectionUpdate_ChecksTheTypeOnlyWhenItChanges](../tests/section_update_test.go) | A text-only update (`Fields: ["body"]`, empty `Kind`) passes; changing `kind` to one that does not exist → error |
+| [TestSiteScript_ServedLinkedAndPublished](../tests/site_script_test.go) | `WithScript(code)` → `/site/site.js` serves it as text/javascript and the live page links it; `PublishNow` ships `site.js` and `index.html` links `/site.js`; without a script `/site/site.js` → 404 |
+| [TestCodeCarriesTheMenuToggle](../backend/sitescript/sitescript_test.go) | `sitescript.Code()` contains the sitenav menu toggle (`__sitenavInit`, `sitenav-menu`) |

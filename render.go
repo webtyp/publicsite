@@ -25,8 +25,9 @@ func RenderLanding(snap Snapshot) *landing.Page {
 	}
 
 	brand := landing.Brand{
-		Name:           brandName,
-		WideLogoSrc:    snap.Brand.LogoURL,
+		Name:    brandName,
+		Tagline: snap.Settings.KnownAs,
+		// The logo is the app's icon, a square mark: the header writes the name beside it.
 		CompactLogoSrc: snap.Brand.LogoURL,
 		LogoAlt:        brandName,
 		Href:           "/site/",
@@ -78,17 +79,23 @@ func RenderLanding(snap Snapshot) *landing.Page {
 			}
 		}
 	}
+	// Both names in the title: the one on the door and the one the city uses, so a search for either finds the page.
+	title := brandName
+	if snap.Settings.KnownAs != "" {
+		title += " · " + snap.Settings.KnownAs
+	}
 	canonical := ""
 	if snap.Settings.Domain != "" {
 		canonical = "https://" + snap.Settings.Domain + "/"
 	}
 	return page.WithSEO(html.DocumentOptions{
 		Lang:        "es",
-		Title:       brandName,
+		Title:       title,
 		Description: desc,
 		Canonical:   canonical,
 		CSSURL:      "/style.css",
 		ThemeURL:    snap.ThemeURL,
+		JSURL:       snap.ScriptURL,
 		FaviconURL:  snap.Brand.LogoURL,
 		JSONLD:      JSONLD(snap),
 	})
@@ -224,6 +231,9 @@ func JSONLD(snap Snapshot) string {
 	if snap.Brand.Name != "" {
 		b.Write(`,"name":"` + escapeJSON(snap.Brand.Name) + `"`)
 	}
+	if snap.Settings.KnownAs != "" {
+		b.Write(`,"alternateName":"` + escapeJSON(snap.Settings.KnownAs) + `"`)
+	}
 	if snap.Settings.Domain != "" {
 		b.Write(`,"url":"https://` + escapeJSON(snap.Settings.Domain) + `"`)
 	}
@@ -252,6 +262,9 @@ func LLMsTxt(snap Snapshot) string {
 		b.Write("Public site")
 	}
 	b.Write("\n\n")
+	if snap.Settings.KnownAs != "" {
+		b.Write("También conocido como: " + snap.Settings.KnownAs + "\n\n")
+	}
 	if snap.Settings.MetaDescription != "" {
 		b.Write("> " + snap.Settings.MetaDescription + "\n\n")
 	}

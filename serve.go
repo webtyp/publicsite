@@ -76,6 +76,16 @@ func (m *Module) MountPublicSite(r router.Router) {
 		_, _ = ctx.Write([]byte(sheet))
 	})
 
+	r.PublicAsset(PublicSitePrefix+scriptPath, func(ctx router.Context) {
+		if m.script == "" {
+			ctx.WriteStatus(404)
+			return
+		}
+		ctx.SetHeader("Content-Type", "text/javascript; charset=utf-8")
+		ctx.WriteStatus(200)
+		_, _ = ctx.Write([]byte(m.script))
+	})
+
 	r.PublicAsset(PublicSitePrefix+"/llms.txt", func(ctx router.Context) {
 		snap, err := m.BuildSnapshot()
 		if err != nil {

@@ -12,7 +12,7 @@ type BrandInfo struct {
 	Phone   string
 	Email   string
 	Website string
-	LogoURL string
+	LogoURL string // a square mark (the app icon): the header writes the name beside it
 }
 
 // ServiceItem holds the explicitly public fields of a service or specialty.
@@ -77,6 +77,9 @@ type Snapshot struct {
 	// ThemeURL is where the live page links its brand colours (Module.WithTheme, served by MountPublicSite). Empty
 	// when no colour or no theme is set, and in the published static site, whose style.css carries them.
 	ThemeURL string
+	// ScriptURL is where the page loads its components' script (Module.WithScript): the live site's route, or the
+	// file next to index.html in the published static site. Empty when no script is set.
+	ScriptURL string
 	// Sprite is the inline <svg> of the symbols the page's icons point at (Module.WithSprite), drawn first in <body>.
 	Sprite string
 }
@@ -109,6 +112,9 @@ func (m *Module) BuildSnapshot() (Snapshot, error) {
 	snap, err := m.buildSnapshot(ImageURL)
 	if err == nil && m.theme != nil && (snap.PrimaryColor != "" || snap.AccentColor != "") {
 		snap.ThemeURL = PublicSitePrefix + themePath
+	}
+	if err == nil && m.script != "" {
+		snap.ScriptURL = PublicSitePrefix + scriptPath
 	}
 	return snap, err
 }

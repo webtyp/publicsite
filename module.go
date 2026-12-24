@@ -16,6 +16,7 @@ type Module struct {
 	stylesheet func() string
 	theme      func(primary, accent string) string
 	sprite     string
+	script     string
 }
 
 // New validates dependencies and creates the publicsite module.
