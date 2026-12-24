@@ -6,8 +6,8 @@ require (
 	webtyp.com/buildassets v0.0.1
 	webtyp.com/cloudflareapi v0.0.2
 	webtyp.com/components v0.8.110
-	webtyp.com/crud v0.0.64
-	webtyp.com/css v0.4.50
+	webtyp.com/crud v0.0.65
+	webtyp.com/css v0.4.51
 	webtyp.com/ddl v0.0.69
 	webtyp.com/dom v0.13.48
 	webtyp.com/escape v0.1.0
@@ -17,17 +17,17 @@ require (
 	webtyp.com/html v0.0.43
 	webtyp.com/icons v0.0.68
 	webtyp.com/image v0.1.40
-	webtyp.com/input v0.2.23
-	webtyp.com/lang v0.1.29
-	webtyp.com/layout v0.3.212
+	webtyp.com/input v0.2.24
+	webtyp.com/lang v0.1.30
+	webtyp.com/layout v0.3.213
 	webtyp.com/model v0.2.39
-	webtyp.com/orm v0.12.86
+	webtyp.com/orm v0.12.87
 	webtyp.com/router v0.5.31
 	webtyp.com/storage v0.2.17
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.10
 	webtyp.com/unixid v0.3.9
-	webtyp.com/view v0.6.144
+	webtyp.com/view v0.6.145
 	webtyp.com/widget v0.6.61
 	webtyp.com/widgetstyle v0.0.16
 )
@@ -35,9 +35,9 @@ require (
 require (
 	webtyp.com/await v0.1.3 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
-	webtyp.com/color v0.1.25 // indirect
+	webtyp.com/color v0.1.26 // indirect
 	webtyp.com/context v0.0.23 // indirect
-	webtyp.com/country v0.0.9 // indirect
+	webtyp.com/country v0.0.10 // indirect
 	webtyp.com/definitioncheck v0.0.21 // indirect
 	webtyp.com/document v0.0.7 // indirect
 	webtyp.com/filetype v0.1.5 // indirect
