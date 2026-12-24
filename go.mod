@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	webtyp.com/buildassets v0.0.1
 	webtyp.com/cloudflareapi v0.0.2
-	webtyp.com/components v0.8.110
+	webtyp.com/components v0.8.111
 	webtyp.com/crud v0.0.65
 	webtyp.com/css v0.4.51
 	webtyp.com/ddl v0.0.69
@@ -19,7 +19,7 @@ require (
 	webtyp.com/image v0.1.40
 	webtyp.com/input v0.2.24
 	webtyp.com/lang v0.1.30
-	webtyp.com/layout v0.3.213
+	webtyp.com/layout v0.3.214
 	webtyp.com/model v0.2.39
 	webtyp.com/orm v0.12.87
 	webtyp.com/router v0.5.31
