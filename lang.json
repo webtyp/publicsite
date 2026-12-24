@@ -1,6 +1,8 @@
 {
   "languages": ["es", "zh", "hi", "ar", "pt", "fr", "de", "ru"],
   "keys": {
+    "Accent color": ["Color de acento", "强调色", "सहायक रंग", "لون التمييز", "Cor de destaque", "Couleur d'accent", "Akzentfarbe", "Акцентный цвет"],
+    "Brand color": ["Color de marca", "品牌色", "ब्रांड रंग", "لون العلامة", "Cor da marca", "Couleur de marque", "Markenfarbe", "Фирменный цвет"],
     "Content": ["Contenido", "", "", "", "", "", "", ""],
     "Cover with photos": ["Portada con fotos", "", "", "", "", "", "", ""],
     "Domain": ["Dominio", "", "", "", "", "", "", ""],
@@ -8,6 +10,7 @@
     "Free text": ["Texto libre", "", "", "", "", "", "", ""],
     "Hours and contact": ["Horarios y contacto", "", "", "", "", "", "", ""],
     "Live preview of the public website generated from your settings, sections and public module data.": ["Vista previa en vivo del sitio web público generado con tu configuración, secciones y datos públicos.", "", "", "", "", "", "", ""],
+    "Main color of the site as #RRGGBB, e.g. #16a34a: buttons, icons and the footer take it.": ["Color principal del sitio como #RRGGBB, p. ej. #16a34a: lo toman los botones, los íconos y el pie de página.", "网站主色，格式 #RRGGBB，例如 #16a34a：按钮、图标和页脚使用它。", "साइट का मुख्य रंग #RRGGBB के रूप में, जैसे #16a34a: बटन, आइकन और फ़ुटर इसे लेते हैं।", "اللون الرئيسي للموقع بصيغة #RRGGBB، مثل #16a34a: تأخذه الأزرار والأيقونات وتذييل الصفحة.", "Cor principal do site como #RRGGBB, p. ex. #16a34a: os botões, ícones e o rodapé a usam.", "Couleur principale du site au format #RRGGBB, p. ex. #16a34a : boutons, icônes et pied de page la prennent.", "Hauptfarbe der Website als #RRGGBB, z. B. #16a34a: Schaltflächen, Symbole und Fußzeile übernehmen sie.", "Основной цвет сайта в формате #RRGGBB, напр. #16a34a: его берут кнопки, значки и подвал."],
     "Optional Git repository URL where sitepub pushes the static site.": ["URL opcional del repositorio Git donde sitepub publica el sitio estático.", "", "", "", "", "", "", ""],
     "Optional text for about or custom sections.": ["Texto opcional para secciones nosotros o personalizadas.", "", "", "", "", "", "", ""],
     "Order": ["Orden", "", "", "", "", "", "", ""],
@@ -20,6 +23,7 @@
     "Publish repository": ["Repositorio de publicación", "", "", "", "", "", "", ""],
     "Published": ["Publicado", "", "", "", "", "", "", ""],
     "SEO description": ["Descripción SEO", "", "", "", "", "", "", ""],
+    "Second color as #RRGGBB, blended with the brand color in gradients.": ["Segundo color como #RRGGBB, mezclado con el color de marca en los degradados.", "第二种颜色，格式 #RRGGBB，在渐变中与品牌色混合。", "दूसरा रंग #RRGGBB के रूप में, ग्रेडिएंट में ब्रांड रंग के साथ मिलाया जाता है।", "اللون الثاني بصيغة #RRGGBB، يُمزج مع لون العلامة في التدرجات.", "Segunda cor como #RRGGBB, misturada com a cor da marca nos degradês.", "Deuxième couleur au format #RRGGBB, mélangée à la couleur de marque dans les dégradés.", "Zweite Farbe als #RRGGBB, in Verläufen mit der Markenfarbe gemischt.", "Второй цвет в формате #RRGGBB, смешивается с фирменным в градиентах."],
     "Section type": ["Tipo de sección", "", "", "", "", "", "", ""],
     "Sections shown on the public website and their display order.": ["Secciones que se muestran en el sitio web público y su orden.", "", "", "", "", "", "", ""],
     "Services": ["Servicios", "", "", "", "", "", "", ""],

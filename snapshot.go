@@ -22,7 +22,10 @@ type ServiceItem struct {
 	Description string
 	Category    string
 	Image       string
-	Price       string
+	// Icon is the address of the item's own small drawing, shown in a round chip on its card: a data: URL of a
+	// sanitized SVG (backend.IconDataURL) or a route of the app. It is drawn as an <img>, where an SVG never runs anything.
+	Icon  string
+	Price string
 }
 
 // StatItem holds one public metric shown in a stats strip (e.g. "15+", "Años de experiencia").
@@ -69,8 +72,13 @@ type Snapshot struct {
 	Team         []PersonItem
 	Hours        []HoursItem
 	Holidays     []HolidayItem
-	PrimaryColor string
-	AccentColor  string
+	PrimaryColor string // the site's brand colour as #RRGGBB (Settings.PrimaryColor); empty keeps the shared theme
+	AccentColor  string // the second brand colour as #RRGGBB (Settings.AccentColor)
+	// ThemeURL is where the live page links its brand colours (Module.WithTheme, served by MountPublicSite). Empty
+	// when no colour or no theme is set, and in the published static site, whose style.css carries them.
+	ThemeURL string
+	// Sprite is the inline <svg> of the symbols the page's icons point at (Module.WithSprite), drawn first in <body>.
+	Sprite string
 }
 
 // Source supplies the public data from the app's other modules without creating module-to-module imports.
@@ -98,7 +106,11 @@ func ImageURL(id string) string {
 // BuildSnapshot combines the tenant's publicsite settings/sections with the public data from Source; photos point
 // at the live site's ImageURL.
 func (m *Module) BuildSnapshot() (Snapshot, error) {
-	return m.buildSnapshot(ImageURL)
+	snap, err := m.buildSnapshot(ImageURL)
+	if err == nil && m.theme != nil && (snap.PrimaryColor != "" || snap.AccentColor != "") {
+		snap.ThemeURL = PublicSitePrefix + themePath
+	}
+	return snap, err
 }
 
 func (m *Module) buildSnapshot(imageURL func(id string) string) (Snapshot, error) {
@@ -142,11 +154,18 @@ func (m *Module) buildSnapshot(imageURL func(id string) string) (Snapshot, error
 		}
 	})
 
-	if snap.PrimaryColor == "" {
-		snap.PrimaryColor = "#0f6b5b"
+	if settings.PrimaryColor != "" {
+		snap.PrimaryColor = settings.PrimaryColor
 	}
-	if snap.AccentColor == "" {
-		snap.AccentColor = "#c88a2e"
+	if settings.AccentColor != "" {
+		snap.AccentColor = settings.AccentColor
+	}
+	snap.Sprite = m.sprite
+	for i := range snap.Specialties {
+		snap.Specialties[i].Icon = TintIcon(snap.Specialties[i].Icon, snap.PrimaryColor)
+	}
+	for i := range snap.Services {
+		snap.Services[i].Icon = TintIcon(snap.Services[i].Icon, snap.PrimaryColor)
 	}
 	return snap, nil
 }

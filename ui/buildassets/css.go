@@ -16,4 +16,3 @@ func RenderCSS() *css.Stylesheet {
 		Part(ui.PartFrame, widgetstyle.FillAndGrow()). // LivePreview: the server's page fills the card
 		Stylesheet()
 }
-

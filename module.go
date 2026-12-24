@@ -14,6 +14,8 @@ type Module struct {
 	source     Source
 	publisher  SitePublisher
 	stylesheet func() string
+	theme      func(primary, accent string) string
+	sprite     string
 }
 
 // New validates dependencies and creates the publicsite module.

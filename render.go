@@ -1,9 +1,11 @@
 package publicsite
 
 import (
+	"webtyp.com/dom"
 	"webtyp.com/escape"
 	"webtyp.com/fmt"
 	"webtyp.com/html"
+	"webtyp.com/input"
 	"webtyp.com/layout/landing"
 )
 
@@ -31,7 +33,7 @@ func RenderLanding(snap Snapshot) *landing.Page {
 	}
 
 	contact := landing.Contact{
-		Phone:   snap.Brand.Phone,
+		Phone:   input.FormatPhone(snap.Brand.Phone),
 		Email:   snap.Brand.Email,
 		Address: snap.Brand.Address,
 	}
@@ -64,7 +66,7 @@ func RenderLanding(snap Snapshot) *landing.Page {
 	}
 	sections = append(sections, landing.Header(menu...))
 	sections = append(sections, body...)
-	sections = append(sections, landing.Footer(menu...))
+	sections = append(sections, landing.FooterContact(contact, menu...))
 
 	page := landing.New(brand, sections...)
 	desc := snap.Settings.MetaDescription
@@ -86,6 +88,7 @@ func RenderLanding(snap Snapshot) *landing.Page {
 		Description: desc,
 		Canonical:   canonical,
 		CSSURL:      "/style.css",
+		ThemeURL:    snap.ThemeURL,
 		FaviconURL:  snap.Brand.LogoURL,
 		JSONLD:      JSONLD(snap),
 	})
@@ -139,9 +142,6 @@ func heroAction(shown []Section, anchors []string, i int) []landing.Link {
 // sectionFor draws sec with the landing template of its kind.
 func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName string, ctas []landing.Link) *landing.Section {
 	var paragraphs []string
-	if sec.Subtitle != "" {
-		paragraphs = append(paragraphs, sec.Subtitle)
-	}
 	if sec.Body != "" {
 		paragraphs = append(paragraphs, sec.Body)
 	}
@@ -163,23 +163,23 @@ func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName s
 		if len(images) > 0 {
 			first = images[0]
 		}
-		return landing.Split(sec.Title, first, paragraphs...)
+		return landing.SplitLed(sec.Title, sec.Subtitle, first, paragraphs...)
 	case SectionServices:
-		return landing.Cards(sec.Title, serviceCards(snap)...)
+		return landing.CardsLed(sec.Title, sec.Subtitle, serviceCards(snap)...)
 	case SectionTeam:
-		cards := make([]landing.Card, 0, len(snap.Team))
+		people := make([]landing.Person, 0, len(snap.Team))
 		for _, p := range snap.Team {
-			cards = append(cards, landing.Card{Title: p.Name, Description: p.Specialty})
+			people = append(people, landing.Person{Name: input.FormatName(p.Name), Role: p.Specialty})
 		}
-		return landing.Cards(sec.Title, cards...)
+		return landing.Team(sec.Title, sec.Subtitle, people...)
 	case SectionHours:
 		schedules := make([]landing.Schedule, 0, len(snap.Hours))
 		for _, h := range snap.Hours {
 			schedules = append(schedules, landing.Schedule{Days: h.Days, Hours: h.Hours})
 		}
-		return landing.Hours(sec.Title, contact, schedules...)
+		return landing.HoursLed(sec.Title, sec.Subtitle, contact, schedules...)
 	default: // SectionCustom: the rules accept no other kind
-		return landing.Split(sec.Title, "", paragraphs...)
+		return landing.SplitLed(sec.Title, sec.Subtitle, "", paragraphs...)
 	}
 }
 
@@ -188,7 +188,7 @@ func serviceCards(snap Snapshot) []landing.Card {
 	if len(snap.Specialties) > 0 {
 		cards := make([]landing.Card, 0, len(snap.Specialties))
 		for _, sp := range snap.Specialties {
-			cards = append(cards, landing.Card{Title: sp.Name, Description: sp.Description, Image: sp.Image})
+			cards = append(cards, landing.Card{Title: sp.Name, Description: sp.Description, Image: sp.Image, Icon: sp.Icon})
 		}
 		return cards
 	}
@@ -202,7 +202,7 @@ func serviceCards(snap Snapshot) []landing.Card {
 				desc = sv.Price
 			}
 		}
-		cards = append(cards, landing.Card{Title: sv.Name, Description: desc, Image: sv.Image})
+		cards = append(cards, landing.Card{Title: sv.Name, Description: desc, Image: sv.Image, Icon: sv.Icon})
 	}
 	return cards
 }
@@ -210,7 +210,12 @@ func serviceCards(snap Snapshot) []landing.Card {
 // SiteHTML returns the complete HTML5 document of the public website.
 func SiteHTML(snap Snapshot) string {
 	page := RenderLanding(snap)
-	return html.DocumentString(page.Doc, page.Render())
+	if snap.Sprite == "" {
+		return html.DocumentString(page.Doc, page.Render())
+	}
+	// The sprite is the app's own build output (sitesprite.Markup), never data from a request or the database.
+	sprite := html.Div().Raw(dom.Trust(snap.Sprite))
+	return html.DocumentString(page.Doc, sprite, page.Render())
 }
 
 // JSONLD produces a schema.org JSON-LD document from the public Snapshot.

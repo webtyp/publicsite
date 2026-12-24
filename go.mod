@@ -3,6 +3,7 @@ module webtyp.com/publicsite
 go 1.27.4
 
 require (
+	webtyp.com/buildassets v0.0.1
 	webtyp.com/components v0.8.109
 	webtyp.com/crud v0.0.62
 	webtyp.com/css v0.4.48
@@ -12,12 +13,12 @@ require (
 	webtyp.com/events v0.1.24
 	webtyp.com/files v0.0.4
 	webtyp.com/fmt v1.0.6
-	webtyp.com/html v0.0.42
+	webtyp.com/html v0.0.43
 	webtyp.com/icons v0.0.68
 	webtyp.com/image v0.1.40
-	webtyp.com/input v0.2.21
+	webtyp.com/input v0.2.22
 	webtyp.com/lang v0.1.29
-	webtyp.com/layout v0.3.209
+	webtyp.com/layout v0.3.210
 	webtyp.com/model v0.2.38
 	webtyp.com/orm v0.12.85
 	webtyp.com/router v0.5.31
@@ -35,7 +36,6 @@ require (
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/term v0.45.0 // indirect
 	webtyp.com/await v0.1.3 // indirect
-	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
 	webtyp.com/color v0.1.24 // indirect
 	webtyp.com/command v0.0.4 // indirect

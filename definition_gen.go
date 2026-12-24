@@ -16,6 +16,8 @@ type Settings struct {
 	Theme string
 	MetaDescription string
 	PublishRepo string
+	PrimaryColor string
+	AccentColor string
 	IsPublished bool
 	UpdatedAt time.Nano
 }
@@ -24,7 +26,7 @@ func (m *Settings) ModelName() string { return "public_site_settings" }
 
 func (m *Settings) Schema() []model.Field { return SettingsModel.Fields }
 
-func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.MetaDescription, &m.PublishRepo, &m.IsPublished, (*int64)(&m.UpdatedAt)} }
+func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.MetaDescription, &m.PublishRepo, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.UpdatedAt)} }
 
 func (m *Settings) IsNil() bool { return m == nil }
 
@@ -35,6 +37,8 @@ func (m *Settings) EncodeFields(w model.FieldWriter) {
 	w.String("theme", m.Theme)
 	if m.MetaDescription != "" { w.String("meta_description", m.MetaDescription) }
 	if m.PublishRepo != "" { w.String("publish_repo", m.PublishRepo) }
+	if m.PrimaryColor != "" { w.String("primary_color", m.PrimaryColor) }
+	if m.AccentColor != "" { w.String("accent_color", m.AccentColor) }
 	w.Bool("is_published", m.IsPublished)
 	if m.UpdatedAt != 0 { w.Int("updated_at", int64(m.UpdatedAt)) }
 }
@@ -46,6 +50,8 @@ func (m *Settings) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("theme"); ok { m.Theme = v }
 	if v, ok := r.String("meta_description"); ok { m.MetaDescription = v }
 	if v, ok := r.String("publish_repo"); ok { m.PublishRepo = v }
+	if v, ok := r.String("primary_color"); ok { m.PrimaryColor = v }
+	if v, ok := r.String("accent_color"); ok { m.AccentColor = v }
 	if v, ok := r.Bool("is_published"); ok { m.IsPublished = v }
 	if v, ok := r.Int("updated_at"); ok { m.UpdatedAt = time.Nano(v) }
 }
@@ -79,6 +85,8 @@ var Settings_ = struct {
 	Theme string
 	MetaDescription string
 	PublishRepo string
+	PrimaryColor string
+	AccentColor string
 	IsPublished string
 	UpdatedAt string
 }{
@@ -88,6 +96,8 @@ var Settings_ = struct {
 	Theme: "theme",
 	MetaDescription: "meta_description",
 	PublishRepo: "publish_repo",
+	PrimaryColor: "primary_color",
+	AccentColor: "accent_color",
 	IsPublished: "is_published",
 	UpdatedAt: "updated_at",
 }

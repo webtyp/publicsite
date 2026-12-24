@@ -81,7 +81,8 @@ func (m *Module) PublishNow(reason string) error {
 	}
 	cssText := ""
 	if m.stylesheet != nil {
-		cssText = m.stylesheet()
+		// The brand colours travel at the end of the one stylesheet: a static site links no ThemeURL.
+		cssText = m.stylesheet() + m.themeCSS(snap)
 	}
 	if reason == "" {
 		reason = "publicsite: update site"

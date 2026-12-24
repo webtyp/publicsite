@@ -60,6 +60,22 @@ func (m *Module) MountPublicSite(r router.Router) {
 		})
 	})
 
+	r.PublicAsset(PublicSitePrefix+themePath, func(ctx router.Context) {
+		snap, err := m.BuildSnapshot()
+		if err != nil {
+			ctx.WriteStatus(500)
+			return
+		}
+		sheet := m.themeCSS(snap)
+		if sheet == "" {
+			ctx.WriteStatus(404)
+			return
+		}
+		ctx.SetHeader("Content-Type", "text/css; charset=utf-8")
+		ctx.WriteStatus(200)
+		_, _ = ctx.Write([]byte(sheet))
+	})
+
 	r.PublicAsset(PublicSitePrefix+"/llms.txt", func(ctx router.Context) {
 		snap, err := m.BuildSnapshot()
 		if err != nil {

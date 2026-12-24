@@ -21,6 +21,11 @@ const (
 	SectionCustom   = "custom"   // free text block
 )
 
+// hexColor admits a colour written as #RRGGBB and nothing else, so a value lands in the site's stylesheet as a colour
+// and never as CSS of its own.
+var hexColor = model.Permitted{Numbers: true, Extra: []rune{'#', 'a', 'b', 'c', 'd', 'e', 'f', 'A', 'B', 'C', 'D', 'E', 'F'},
+	StartWith: &model.Permitted{Extra: []rune{'#'}}, Minimum: 7, Maximum: 7}
+
 // SettingsModel holds the public website configuration of one tenant: domain, theme, SEO description and publish
 // state. The page itself — hero headline included — is its sections (SectionModel). One row per tenant (like organization.ProfileModel).
 var SettingsModel = model.Definition{
@@ -42,6 +47,10 @@ var SettingsModel = model.Definition{
 		{Name: "meta_description", Type: input.Textarea(), Label: "SEO description", Help: "Summary used by search engines, Open Graph previews and llms.txt.", OmitEmpty: true, Item: model.ItemDescription},
 		{Name: "publish_repo", Type: input.Text(), Label: "Publish repository", Help: "Optional Git repository URL where sitepub pushes the static site.", OmitEmpty: true,
 			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-', '/', ':', '_', '@'}, Minimum: 4, Maximum: 200}},
+		{Name: "primary_color", Type: input.Text(), Label: "Brand color", Help: "Main color of the site as #RRGGBB, e.g. #16a34a: buttons, icons and the footer take it.", OmitEmpty: true,
+			Permitted: hexColor},
+		{Name: "accent_color", Type: input.Text(), Label: "Accent color", Help: "Second color as #RRGGBB, blended with the brand color in gradients.", OmitEmpty: true,
+			Permitted: hexColor},
 		{Name: "is_published", Type: input.Checkbox(), Label: "Published", Help: "Turn on to generate and publish the public site when public data changes."},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
 	},
