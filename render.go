@@ -30,7 +30,7 @@ func RenderLanding(snap Snapshot) *landing.Page {
 		// The logo is the app's icon, a square mark: the header writes the name beside it.
 		CompactLogoSrc: snap.Brand.LogoURL,
 		LogoAlt:        brandName,
-		Href:           "/site/",
+		Href:           snap.HomeURL,
 	}
 
 	contact := landing.Contact{
@@ -220,7 +220,7 @@ func SiteHTML(snap Snapshot) string {
 	if snap.Sprite == "" {
 		return html.DocumentString(page.Doc, page.Render())
 	}
-	// The sprite is the app's own build output (sitesprite.Markup), never data from a request or the database.
+	// The sprite is the app's own build output (siteassets.Sprite), never data from a request or the database.
 	sprite := html.Div().Raw(dom.Trust(snap.Sprite))
 	return html.DocumentString(page.Doc, sprite, page.Render())
 }

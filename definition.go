@@ -28,14 +28,16 @@ var hexColor = model.Permitted{Numbers: true, Extra: []rune{'#', 'a', 'b', 'c', 
 
 // SettingsModel holds the public website configuration of one tenant: domain, theme, SEO description and publish
 // state. The page itself — hero headline included — is its sections (SectionModel). One row per tenant (like organization.ProfileModel).
+// Publish on its screen writes publish_requested_at: the Update rule publishes then and records last_publication.
 var SettingsModel = model.Definition{
-	Name:    "public_site_settings",
-	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
-	Allow:   model.Create | model.Read | model.Update,
+	Name:               "public_site_settings",
+	OneRecordPerTenant: true,
+	Indexes:            []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:              model.Create | model.Read | model.Update,
 	Rules: model.Rules{
-		Create: model.AddMyBusinessRule,
+		Create: model.HaveNoBusinessRule,
 		Read:   model.HaveNoBusinessRule,
-		Update: model.HaveNoBusinessRule,
+		Update: model.AddMyBusinessRule,
 	},
 	Fields: model.Fields{
 		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
@@ -47,13 +49,13 @@ var SettingsModel = model.Definition{
 		{Name: "known_as", Type: input.Text(), Label: "Also known as", Help: "Another name people use for the place, e.g. what the city calls it: shown under the name in the site header and given to search engines, so a search for either name finds the site.", OmitEmpty: true,
 			Permitted: model.Permitted{Letters: true, Numbers: true, Spaces: true, Tilde: true, Extra: []rune{'.', ',', '-', '\''}, Minimum: 2, Maximum: 80}},
 		{Name: "meta_description", Type: input.Textarea(), Label: "SEO description", Help: "Summary used by search engines, Open Graph previews and llms.txt.", OmitEmpty: true, Item: model.ItemDescription},
-		{Name: "publish_repo", Type: input.Text(), Label: "Publish repository", Help: "Optional Git repository URL where sitepub pushes the static site.", OmitEmpty: true,
-			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-', '/', ':', '_', '@'}, Minimum: 4, Maximum: 200}},
 		{Name: "primary_color", Type: input.Text(), Label: "Brand color", Help: "Main color of the site as #RRGGBB, e.g. #16a34a: buttons, icons and the footer take it.", OmitEmpty: true,
 			Permitted: hexColor},
 		{Name: "accent_color", Type: input.Text(), Label: "Accent color", Help: "Second color as #RRGGBB, blended with the brand color in gradients.", OmitEmpty: true,
 			Permitted: hexColor},
 		{Name: "is_published", Type: input.Checkbox(), Label: "Published", Help: "Turn on to generate and publish the public site when public data changes."},
+		{Name: "publish_requested_at", Type: model.NanoTime(), OmitEmpty: true},
+		{Name: "last_publication", Type: input.Text(), Label: "Last publication", Help: "When the site last went out, from which copy of the app and to which address.", OmitEmpty: true, ServerOnly: true},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
 	},
 }
@@ -121,7 +123,11 @@ const (
 	ErrNoDB               model.Invalid  = "publicsite: database is required"
 	ErrNoIDs              model.Invalid  = "publicsite: id generator is required"
 	ErrNoTenant           model.Invalid  = "publicsite: tenant is required"
-	ErrSettingsExists     model.Conflict = "publicsite: site settings are entered only once; edit them instead"
+	ErrNoPublisher        model.Invalid  = "publicsite: this copy of the app has no destination to publish the site to"
+	ErrNotPublished       model.Invalid  = "publicsite: turn on Published before publishing the site"
 	ErrInvalidSectionKind model.Invalid  = "publicsite: unsupported section type"
 	ErrSectionHasImages   model.Conflict = "publicsite: delete the photos of this section before deleting it"
+	// ErrSiteOwnedByAnotherCopy is what a SitePublisher returns when another copy of the app publishes the
+	// destination: only one copy publishes a site, so a copy with demonstration data never replaces the real one.
+	ErrSiteOwnedByAnotherCopy model.Conflict = "publicsite: another copy of the app publishes this site; take it over before publishing from here"
 )

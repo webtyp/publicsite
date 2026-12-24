@@ -39,12 +39,12 @@ func TestSiteScript_ServedLinkedAndPublished(t *testing.T) {
 	var out publicsite.Settings
 	var err error
 	c.Call(op("public_site_settings", model.Create), &crud.CreateArgs{Records: []model.Model{&publicsite.Settings{
-		Domain: "acme.example", Theme: publicsite.ThemeLanding, PublishRepo: "git@github.com:org/site.git", IsPublished: true,
+		Domain: "acme.example", Theme: publicsite.ThemeLanding, IsPublished: true,
 	}}}, &out, func(e error) { err = e })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.PublishNow("manual"); err != nil {
+	if _, err := m.PublishNow("manual"); err != nil {
 		t.Fatal(err)
 	}
 	var shipped, linked bool

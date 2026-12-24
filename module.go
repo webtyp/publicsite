@@ -1,6 +1,8 @@
 package publicsite
 
 import (
+	"sync"
+
 	"webtyp.com/crud"
 	"webtyp.com/model"
 	"webtyp.com/orm"
@@ -17,6 +19,13 @@ type Module struct {
 	theme      func(primary, accent string) string
 	sprite     string
 	script     string
+
+	publishing      sync.Mutex
+	publishRunning  bool
+	publishAgain    bool
+	lastPublication Publication
+	lastPublishErr  error
+	log             func(...any)
 }
 
 // New validates dependencies and creates the publicsite module.

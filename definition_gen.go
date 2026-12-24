@@ -16,10 +16,11 @@ type Settings struct {
 	Theme string
 	KnownAs string
 	MetaDescription string
-	PublishRepo string
 	PrimaryColor string
 	AccentColor string
 	IsPublished bool
+	PublishRequestedAt time.Nano
+	LastPublication string
 	UpdatedAt time.Nano
 }
 
@@ -27,7 +28,7 @@ func (m *Settings) ModelName() string { return "public_site_settings" }
 
 func (m *Settings) Schema() []model.Field { return SettingsModel.Fields }
 
-func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.KnownAs, &m.MetaDescription, &m.PublishRepo, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.UpdatedAt)} }
+func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.KnownAs, &m.MetaDescription, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.PublishRequestedAt), &m.LastPublication, (*int64)(&m.UpdatedAt)} }
 
 func (m *Settings) IsNil() bool { return m == nil }
 
@@ -38,10 +39,11 @@ func (m *Settings) EncodeFields(w model.FieldWriter) {
 	w.String("theme", m.Theme)
 	if m.KnownAs != "" { w.String("known_as", m.KnownAs) }
 	if m.MetaDescription != "" { w.String("meta_description", m.MetaDescription) }
-	if m.PublishRepo != "" { w.String("publish_repo", m.PublishRepo) }
 	if m.PrimaryColor != "" { w.String("primary_color", m.PrimaryColor) }
 	if m.AccentColor != "" { w.String("accent_color", m.AccentColor) }
 	w.Bool("is_published", m.IsPublished)
+	if m.PublishRequestedAt != 0 { w.Int("publish_requested_at", int64(m.PublishRequestedAt)) }
+	if m.LastPublication != "" { w.String("last_publication", m.LastPublication) }
 	if m.UpdatedAt != 0 { w.Int("updated_at", int64(m.UpdatedAt)) }
 }
 
@@ -52,10 +54,11 @@ func (m *Settings) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("theme"); ok { m.Theme = v }
 	if v, ok := r.String("known_as"); ok { m.KnownAs = v }
 	if v, ok := r.String("meta_description"); ok { m.MetaDescription = v }
-	if v, ok := r.String("publish_repo"); ok { m.PublishRepo = v }
 	if v, ok := r.String("primary_color"); ok { m.PrimaryColor = v }
 	if v, ok := r.String("accent_color"); ok { m.AccentColor = v }
 	if v, ok := r.Bool("is_published"); ok { m.IsPublished = v }
+	if v, ok := r.Int("publish_requested_at"); ok { m.PublishRequestedAt = time.Nano(v) }
+	if v, ok := r.String("last_publication"); ok { m.LastPublication = v }
 	if v, ok := r.Int("updated_at"); ok { m.UpdatedAt = time.Nano(v) }
 }
 
@@ -75,6 +78,8 @@ func (m *Settings) Validate(action byte) error {
 func (*Settings) Allow() model.Action     { return SettingsModel.Allow }
 func (*SettingsList) Allow() model.Action { return SettingsModel.Allow }
 
+func (*Settings) OneRecordPerTenant() bool { return SettingsModel.OneRecordPerTenant }
+
 func (m *Settings) Item() model.Item {
 	return model.Item{ID: m.Id, Label: m.Domain, Description: m.MetaDescription, Badge: m.Theme}
 }
@@ -88,10 +93,11 @@ var Settings_ = struct {
 	Theme string
 	KnownAs string
 	MetaDescription string
-	PublishRepo string
 	PrimaryColor string
 	AccentColor string
 	IsPublished string
+	PublishRequestedAt string
+	LastPublication string
 	UpdatedAt string
 }{
 	Id: "id",
@@ -100,10 +106,11 @@ var Settings_ = struct {
 	Theme: "theme",
 	KnownAs: "known_as",
 	MetaDescription: "meta_description",
-	PublishRepo: "publish_repo",
 	PrimaryColor: "primary_color",
 	AccentColor: "accent_color",
 	IsPublished: "is_published",
+	PublishRequestedAt: "publish_requested_at",
+	LastPublication: "last_publication",
 	UpdatedAt: "updated_at",
 }
 
@@ -296,8 +303,8 @@ func (m *Module) MountOperations(reg crud.Registry) {
 		Store: m.StoreSettings(),
 		Rules: SettingsModel.Rules,
 		MFA: SettingsModel.MFA,
-		Create: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
-			return rec.(*Settings).Create(a, tx, m)
+		Update: func(a crud.CurrentUser, tx crud.Tx, old, next model.Model, fields []string) (crud.RuleAnswer, error) {
+			return next.(*Settings).Update(a, tx, old.(*Settings), fields, m)
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{

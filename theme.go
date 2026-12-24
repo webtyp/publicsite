@@ -10,7 +10,7 @@ func (m *Module) WithTheme(theme func(primary, accent string) string) *Module {
 	return m
 }
 
-// WithSprite attaches the inline sprite of the icons the site's components draw (sitesprite.Markup, on the server).
+// WithSprite attaches the inline sprite of the icons the site's components draw (siteassets.Sprite, on the server).
 // The site page is rendered on the server, which does not know the app's hashed sprite file, so the page carries the
 // few symbols it uses. Without it the icons of the info bar, the contact column and the menu do not show.
 func (m *Module) WithSprite(markup string) *Module {
@@ -69,10 +69,10 @@ const (
 )
 
 // WithScript attaches the JavaScript the site's components need on the page — the mobile menu's toggle
-// (sitescript.Code, on the server). The page is rendered on the server and carries no app bundle; the script is
+// (siteassets.Script, on the server). The page is rendered on the server and carries no app bundle; the script is
 // served as a file of the site, never inline, because the page's CSP allows scripts only from 'self'.
 //
-//	m.WithScript(sitescript.Code())
+//	m.WithScript(siteassets.Script())
 func (m *Module) WithScript(code string) *Module {
 	m.script = code
 	return m

@@ -48,8 +48,8 @@ func TestSettings_OnlyOnePerTenant(t *testing.T) {
 	c.Call(op("public_site_settings", model.Create), &crud.CreateArgs{
 		Records: []model.Model{&publicsite.Settings{Domain: "other.com", Theme: publicsite.ThemeLanding}},
 	}, &out, func(e error) { err = e })
-	if model.KindOf(err) != model.ErrorConflict || !strings.Contains(err.Error(), string(publicsite.ErrSettingsExists)) {
-		t.Fatalf("second create error = %v, want ErrSettingsExists", err)
+	if model.KindOf(err) != model.ErrorConflict || !strings.Contains(err.Error(), string(crud.ErrOneRecordOnly)) {
+		t.Fatalf("second create error = %v, want crud.ErrOneRecordOnly", err)
 	}
 }
 

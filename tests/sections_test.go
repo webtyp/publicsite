@@ -92,7 +92,7 @@ func TestPublishNow_ShipsEverySectionPhoto(t *testing.T) {
 	}
 	spy := &spyPublisher{}
 	m.WithPublisher(spy, func() string { return "css" })
-	if err := m.PublishNow("photos"); err != nil {
+	if _, err := m.PublishNow("photos"); err != nil {
 		t.Fatal(err)
 	}
 

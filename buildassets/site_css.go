@@ -14,6 +14,10 @@ import (
 // and its components, with zero hardcoded CSS.
 func RenderCSS() *css.Stylesheet {
 	return css.NewStylesheet(
+		// The page is the whole document on its own (no application sheet around it): it needs the root tokens
+		// (type, spacing, radius) and the base reset — body font, [hidden], links, media — as the app's sheet has.
+		css.RootCSS(),
+		css.RenderCSS(),
 		css.Theme(css.DefaultLight()),
 		landingcss.RenderCSS(),
 		infobarcss.RenderCSS(),

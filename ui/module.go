@@ -42,6 +42,13 @@ const (
 	templateCustom   lang.Text = "Free text"
 )
 
+// Texts of the Publish button on the settings screen.
+const (
+	textPublish    lang.Text = "Publish"
+	textPublishing lang.Text = "Publishing the site…"
+	textPublished  lang.Text = "Site published"
+)
+
 const (
 	descPreview  lang.Text = "Live preview of the public website generated from your settings, sections and public module data."
 	descSettings lang.Text = "Domain, theme, SEO summary and publish state of the public website."

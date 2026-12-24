@@ -1,13 +1,31 @@
 package ui
 
 import (
+	"webtyp.com/crud"
 	"webtyp.com/icons/globe"
 	"webtyp.com/lang"
 	"webtyp.com/model"
 	"webtyp.com/publicsite"
 	"webtyp.com/router"
+	"webtyp.com/time"
 	"webtyp.com/view"
 )
+
+// publishButton publishes the site now, from this copy of the app: it writes publish_requested_at and the server's
+// Update rule publishes, then saves where the site went in last_publication (shown on the form).
+var publishButton = view.ChosenButton{
+	Operation:    router.Operation{Module: publicsite.ModelName, Entity: publicsite.SettingsModel.Name, Action: model.Update},
+	Label:        textPublish,
+	WhileRunning: textPublishing,
+	WhenDone:     textPublished,
+	Args: func(chosen model.Model) model.Encodable {
+		return &crud.UpdateArgs{
+			IDs:    []string{chosen.(*publicsite.Settings).Id},
+			Fields: []string{publicsite.Settings_.PublishRequestedAt},
+			Record: &publicsite.Settings{PublishRequestedAt: time.NowNano()},
+		}
+	},
+}
 
 // Screens declares the public website screens of an app: the live preview (PreviewID), drawn by the server with
 // the app's real data, then site settings and sections. The preview reloads whenever a save of settings, sections or
@@ -71,7 +89,8 @@ func adminScreens(settings, sections view.Presenter) []view.Screen {
 func settingsView(caller router.Caller) view.Presenter {
 	l := view.NewCallerLister(caller, view.Ops{Module: publicsite.ModelName, Page: view.Page{First: view.All}},
 		func() model.TableSlice { return &publicsite.SettingsList{} })
-	return view.New(l, &publicsite.Settings{}, view.WithTitle(lang.Translate(SettingsLabel).String()), view.WithDescription(descSettings))
+	return view.New(l, &publicsite.Settings{}, view.WithTitle(lang.Translate(SettingsLabel).String()), view.WithDescription(descSettings),
+		view.WithButtonForChosen(publishButton))
 }
 
 func sectionsView(caller router.Caller) view.Presenter {

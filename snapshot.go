@@ -13,6 +13,9 @@ type BrandInfo struct {
 	Email   string
 	Website string
 	LogoURL string // a square mark (the app icon): the header writes the name beside it
+	// LogoFile is the content of the file at LogoURL, so the published static site carries its own copy: that
+	// site has none of the app's routes. Without it the static page goes without a logo, never with a broken one.
+	LogoFile []byte
 }
 
 // ServiceItem holds the explicitly public fields of a service or specialty.
@@ -80,6 +83,9 @@ type Snapshot struct {
 	// ScriptURL is where the page loads its components' script (Module.WithScript): the live site's route, or the
 	// file next to index.html in the published static site. Empty when no script is set.
 	ScriptURL string
+	// HomeURL is where the site's name links back to: the live site's prefix, or the root of the published static
+	// site.
+	HomeURL string
 	// Sprite is the inline <svg> of the symbols the page's icons point at (Module.WithSprite), drawn first in <body>.
 	Sprite string
 }
@@ -110,6 +116,7 @@ func ImageURL(id string) string {
 // at the live site's ImageURL.
 func (m *Module) BuildSnapshot() (Snapshot, error) {
 	snap, err := m.buildSnapshot(ImageURL)
+	snap.HomeURL = PublicSitePrefix + "/"
 	if err == nil && m.theme != nil && (snap.PrimaryColor != "" || snap.AccentColor != "") {
 		snap.ThemeURL = PublicSitePrefix + themePath
 	}
