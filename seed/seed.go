@@ -22,12 +22,11 @@ func DemoSnapshot() publicsite.Snapshot {
 		Brand: publicsite.BrandInfo{
 			Name:    "Centro Médico del Sur",
 			Address: "Av. Libertad 420, Piso 2",
+			City:    "Puerto Claro",
 			Phone:   "+56 42 200 1100",
 			Email:   "contacto@centrosur.example",
 			Website: "https://centrosur.example",
 		},
-		PrimaryColor: "#0f6b5b",
-		AccentColor:  "#c88a2e",
 		Specialties: []publicsite.ServiceItem{
 			{Name: "Medicina General", Image: "/img/about-care.jpg", Description: "Consultas preventivas, control crónico y atención cercana para toda la familia."},
 			{Name: "Odontología y Ortodoncia", Image: "/img/specialty-dental.jpg", Description: "Diagnóstico digital, rehabilitación oral y ortodoncia en un espacio luminoso."},
@@ -43,12 +42,12 @@ func DemoSnapshot() publicsite.Snapshot {
 			{Name: "TM. Diego Herrera", Specialty: "Imagenología"},
 		},
 		Hours: []publicsite.HoursItem{
-			{Days: "Lunes", Hours: "08:00 a 18:00"},
-			{Days: "Martes", Hours: "08:00 a 18:00"},
-			{Days: "Miércoles", Hours: "08:00 a 18:00"},
-			{Days: "Jueves", Hours: "08:00 a 18:00"},
-			{Days: "Viernes", Hours: "08:00 a 17:30"},
-			{Days: "Sábado", Hours: "08:30 a 13:00"},
+			{Days: "Lunes", Hours: "08:00 a 18:00", Weekday: 1, Opens: "08:00", Closes: "18:00"},
+			{Days: "Martes", Hours: "08:00 a 18:00", Weekday: 2, Opens: "08:00", Closes: "18:00"},
+			{Days: "Miércoles", Hours: "08:00 a 18:00", Weekday: 3, Opens: "08:00", Closes: "18:00"},
+			{Days: "Jueves", Hours: "08:00 a 18:00", Weekday: 4, Opens: "08:00", Closes: "18:00"},
+			{Days: "Viernes", Hours: "08:00 a 17:30", Weekday: 5, Opens: "08:00", Closes: "17:30"},
+			{Days: "Sábado", Hours: "08:30 a 13:00", Weekday: 6, Opens: "08:30", Closes: "13:00"},
 		},
 	}
 }
@@ -73,6 +72,7 @@ var (
 type demoSection struct {
 	section publicsite.Section
 	photos  [][]byte
+	draft   bool // not ready to publish: only the editor shows it
 }
 
 // demoPage is the demo landing, top to bottom: every template once, in position order.
@@ -88,6 +88,8 @@ func demoPage() []demoSection {
 		{section: publicsite.Section{Kind: publicsite.SectionServices, Title: "Especialidades"}},
 		{section: publicsite.Section{Kind: publicsite.SectionTeam, Title: "Nuestro equipo"}},
 		{section: publicsite.Section{Kind: publicsite.SectionHours, Title: "Horarios y contacto"}},
+		{section: publicsite.Section{Kind: publicsite.SectionCustom, Title: "Campaña de invierno",
+			Subtitle: "Vacunación sin hora previa durante junio y julio."}, draft: true},
 	}
 }
 
@@ -102,7 +104,10 @@ func Load(m *publicsite.Module) error {
 		Records: []model.Model{&publicsite.Settings{
 			Domain:          "centrosur.example",
 			Theme:           publicsite.ThemeLanding,
-			MetaDescription: "Centro Médico del Sur: medicina general, odontología, cardiología, oftalmología y laboratorio.",
+			KnownAs:         "Los Aromos\nClínica Aromos",
+			MetaDescription: "Medicina general, odontología, cardiología y oftalmología en el centro de Puerto Claro. Pide tu hora por teléfono o WhatsApp.",
+			PrimaryColor:    "#0f6b5b",
+			AccentColor:     "#c88a2e",
 			IsPublished:     true,
 		}},
 	}, &outSettings, func(e error) { err = e })
@@ -114,7 +119,7 @@ func Load(m *publicsite.Module) error {
 	for i, d := range demoPage() {
 		sec := d.section
 		sec.Position = int64(i + 1)
-		sec.IsVisible = true
+		sec.IsVisible = !d.draft
 		var created publicsite.Section
 		c.Call(crudOp(publicsite.SectionModel.Name, model.Create), &crud.CreateArgs{Records: []model.Model{&sec}}, &created, func(e error) { err = e })
 		if err != nil {

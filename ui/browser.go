@@ -10,29 +10,12 @@ import (
 	"webtyp.com/model"
 	"webtyp.com/publicsite"
 	"webtyp.com/router"
-	"webtyp.com/time"
 	"webtyp.com/view"
 )
 
-// publishButton publishes the site now, from this copy of the app: it writes publish_requested_at and the server's
-// Update rule publishes, clears pending changes and saves where the site went in last_publication.
-var publishButton = view.ChosenButton{
-	Operation:    router.Operation{Module: publicsite.ModelName, Entity: publicsite.SettingsModel.Name, Action: model.Update},
-	Label:        textPublish,
-	WhileRunning: textPublishing,
-	WhenDone:     textPublished,
-	Args: func(chosen model.Model) model.Encodable {
-		return &crud.UpdateArgs{
-			IDs:    []string{chosen.(*publicsite.Settings).Id},
-			Fields: []string{publicsite.Settings_.PublishRequestedAt},
-			Record: &publicsite.Settings{PublishRequestedAt: time.NowNano()},
-		}
-	},
-}
-
 // Screens declares the single «Website» screen of an app: full-screen live DOM preview (reading public module data
 // from /site/snapshot.json and settings/sections/photos through RPC) with a floating collapsible editor drawer on the
-// right for sections, site settings and publishing.
+// right for sections, site settings, search engines and publishing.
 func Screens(d view.BrowserDeps) []view.Screen {
 	return ScreensWithPreview(d, nil)
 }
@@ -55,6 +38,12 @@ func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot,
 	pv.attachTemplates(templates)
 	pending := wirePending(d, settings, sections, photos)
 	pv.attachPending(pending)
+	footer := newDrawerFooter(d.Caller, pending, pv.Activate)
+	pv.attachFooter(footer)
+	note := newSectionNote()
+	pv.attachNote(note)
+	search := NewSearchPanel(settings)
+	pv.attachSearch(search)
 	settings.OnChange(pv.Activate)
 	sections.OnChange(pv.Activate)
 	photos.OnChange(pv.Activate)
@@ -70,12 +59,16 @@ func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot,
 				Stage:     pv,
 				TabLabel:  textEdit,
 				MainLabel: SectionsLabel,
+				MainAdd:   textAddSection,
+				MainNote:  note,
 				Open:      drawerOpen,
-				Companion: &view.FloatingCompanion{
-					Label:     SettingsLabel,
-					Presenter: settings,
+				Companions: []view.FloatingCompanion{
+					{Label: SettingsLabel, Presenter: settings},
+					{Label: SearchLabel, Card: search},
 				},
-				OnReady: pv.SetSelectSection,
+				OnReady:  pv.SetSelectSection,
+				OnChosen: pv.showChosen,
+				Footer:   footer,
 			},
 		},
 	}
@@ -98,8 +91,7 @@ func wirePending(d view.BrowserDeps, settings, sections, photos view.Presenter) 
 func settingsView(caller router.Caller) view.Presenter {
 	l := view.NewCallerLister(caller, view.Ops{Module: publicsite.ModelName, Page: view.Page{First: view.All}},
 		func() model.TableSlice { return &publicsite.SettingsList{} })
-	return view.New(l, &publicsite.Settings{}, view.WithTitle(lang.Translate(SettingsLabel).String()), view.WithDescription(descSettings),
-		view.WithButtonForChosen(publishButton))
+	return view.New(l, &publicsite.Settings{}, view.WithTitle(lang.Translate(SettingsLabel).String()), view.WithDescription(descSettings))
 }
 
 func sectionsView(caller router.Caller, templates ...publicsite.SectionTemplate) view.Presenter {
@@ -112,7 +104,18 @@ func sectionsView(caller router.Caller, templates ...publicsite.SectionTemplate)
 	l := view.NewCallerLister(caller, view.Ops{Module: publicsite.ModelName, Page: view.Page{First: view.All}},
 		func() model.TableSlice { return &publicsite.SectionList{} })
 	return view.New(l, &publicsite.Section{}, view.WithTitle(lang.Translate(SiteLabel).String()), view.WithDescription(descSite),
-		view.WithOptions(publicsite.Section_.Kind, opts...))
+		view.WithOptions(publicsite.Section_.Kind, opts...), view.WithManualOrder(publicsite.Section_.Position),
+		view.WithItem(sectionItem))
+}
+
+// sectionItem is a section in the list: its title, and «Draft» until it is ready to publish.
+func sectionItem(rec view.Record) model.Item {
+	it := rec.Item()
+	it.Description = ""
+	if sec, ok := rec.(*publicsite.Section); ok && !sec.IsVisible {
+		it.Description = lang.Translate(textDraft).String()
+	}
+	return it
 }
 
 // photosView is the section photos: the preview reads their bytes through it and redraws when one is added or

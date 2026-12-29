@@ -18,7 +18,7 @@ func TestKnownAsNameReachesTheHeaderTitleAndSearchEngines(t *testing.T) {
 	}
 	page := publicsite.SiteHTML(snap)
 
-	if !strings.Contains(page, "<title>Clínica San Rafael · El Hospitalito</title>") {
+	if !strings.Contains(page, "<title>Clínica San Rafael (El Hospitalito)</title>") {
 		t.Errorf("the page title must carry both names, got:\n%s", page)
 	}
 	if !strings.Contains(page, "sitenav__brand-tagline") || !strings.Contains(page, ">El Hospitalito<") {

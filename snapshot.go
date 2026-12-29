@@ -9,6 +9,7 @@ import (
 type BrandInfo struct {
 	Name    string
 	Address string
+	City    string // city or town of Address
 	Phone   string
 	Email   string
 	Website string
@@ -47,6 +48,10 @@ type PersonItem struct {
 type HoursItem struct {
 	Days  string
 	Hours string
+	// The same for search engines; left empty when Days or Hours is free text.
+	Weekday int    // 1 = Monday … 7 = Sunday; 0 = not one day
+	Opens   string // "08:30"
+	Closes  string // "18:00"
 }
 
 // HolidayItem holds one upcoming public holiday or closure.
@@ -75,20 +80,18 @@ type SectionImage struct {
 // Snapshot is the complete public projection assembled from the app's modules and publicsite settings.
 // Every field here is explicitly public; internal business fields never enter Snapshot.
 type Snapshot struct {
-	Brand        BrandInfo
-	Settings     Settings
-	Sections     []Section
-	Images       []SectionImage // photos of the sections, in the order they were added
-	Stats        []StatItem
-	Specialties  []ServiceItem
-	Services     []ServiceItem
-	Team         []PersonItem
-	Hours        []HoursItem
-	Holidays     []HolidayItem
-	Articles     []ArticleItem
-	Templates    []SectionTemplate // open section templates registered via Module.WithTemplates (in-memory only)
-	PrimaryColor string // the site's brand colour as #RRGGBB (Settings.PrimaryColor); empty keeps the shared theme
-	AccentColor  string // the second brand colour as #RRGGBB (Settings.AccentColor)
+	Brand       BrandInfo
+	Settings    Settings
+	Sections    []Section
+	Images      []SectionImage // photos of the sections, in the order they were added
+	Stats       []StatItem
+	Specialties []ServiceItem
+	Services    []ServiceItem
+	Team        []PersonItem
+	Hours       []HoursItem
+	Holidays    []HolidayItem
+	Articles    []ArticleItem
+	Templates   []SectionTemplate // open section templates registered via Module.WithTemplates (in-memory only)
 	// ThemeURL is where the live page links its brand colours (Module.WithTheme, served by MountPublicSite). Empty
 	// when no colour or no theme is set, and in the published static site, whose style.css carries them.
 	ThemeURL string
@@ -98,6 +101,8 @@ type Snapshot struct {
 	// HomeURL is where the site's name links back to: the live site's prefix, or the root of the published static
 	// site.
 	HomeURL string
+	// BusinessType is what the place is for search engines (Module.WithBusinessType).
+	BusinessType BusinessType
 	// Sprite is the inline <svg> of the symbols the page's icons point at (Module.WithSprite), drawn first in <body>.
 	Sprite string
 }
@@ -129,7 +134,7 @@ func ImageURL(id string) string {
 func (m *Module) BuildSnapshot() (Snapshot, error) {
 	snap, err := m.buildSnapshot(ImageURL)
 	snap.HomeURL = PublicSitePrefix + "/"
-	if err == nil && m.theme != nil && (snap.PrimaryColor != "" || snap.AccentColor != "") {
+	if err == nil && m.theme != nil && (snap.Settings.PrimaryColor != "" || snap.Settings.AccentColor != "") {
 		snap.ThemeURL = PublicSitePrefix + themePath
 	}
 	if err == nil && m.script != "" {
@@ -179,19 +184,14 @@ func (m *Module) buildSnapshot(imageURL func(id string) string) (Snapshot, error
 		}
 	})
 
-	if settings.PrimaryColor != "" {
-		snap.PrimaryColor = settings.PrimaryColor
-	}
-	if settings.AccentColor != "" {
-		snap.AccentColor = settings.AccentColor
-	}
 	snap.Sprite = m.sprite
+	snap.BusinessType = m.businessType
 	snap.Templates = m.templates
 	for i := range snap.Specialties {
-		snap.Specialties[i].Icon = TintIcon(snap.Specialties[i].Icon, snap.PrimaryColor)
+		snap.Specialties[i].Icon = TintIcon(snap.Specialties[i].Icon, snap.Settings.PrimaryColor)
 	}
 	for i := range snap.Services {
-		snap.Services[i].Icon = TintIcon(snap.Services[i].Icon, snap.PrimaryColor)
+		snap.Services[i].Icon = TintIcon(snap.Services[i].Icon, snap.Settings.PrimaryColor)
 	}
 	return snap, nil
 }

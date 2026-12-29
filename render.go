@@ -2,13 +2,15 @@ package publicsite
 
 import (
 	"webtyp.com/dom"
-	"webtyp.com/escape"
 	"webtyp.com/fmt"
 	"webtyp.com/html"
 	"webtyp.com/input"
 	"webtyp.com/layout/landing"
 	"webtyp.com/markdowntext"
 )
+
+// defaultName stands for a place that has not written its name yet.
+const defaultName = "Public site"
 
 // homeLabel is the menu entry of the hero section: the top of the page.
 const homeLabel = "Inicio"
@@ -17,23 +19,35 @@ const homeLabel = "Inicio"
 // position order, each drawn by the template of its kind (sectionFor); a data section with nothing to show (no team,
 // no hours) is left out instead of drawn empty.
 func RenderLanding(snap Snapshot) *landing.Page {
-	return RenderLandingWithClick(snap, nil)
+	return renderLanding(snap, nil)
 }
 
-// RenderLandingWithClick builds the same landing Page as RenderLanding and, when onSection is non-nil, attaches a
-// click-to-edit handler to every content section band.
-func RenderLandingWithClick(snap Snapshot, onSection func(Section)) *landing.Page {
+// SectionEditor is what an editor adds to the page it shows: pressing a section runs Open, and the one Chosen says is being
+// edited is framed and carries a pencil named by Label. The sections not ready to publish are drawn only while chosen. Drawn receives each section's band, to scroll to it later.
+type SectionEditor struct {
+	Label  func(Section) string
+	Chosen func(Section) bool
+	Open   func(Section)
+	Drawn  func(Section, *landing.Section)
+}
+
+// RenderLandingForEditing builds the same landing Page as RenderLanding for its editor.
+func RenderLandingForEditing(snap Snapshot, editor SectionEditor) *landing.Page {
+	return renderLanding(snap, &editor)
+}
+
+func renderLanding(snap Snapshot, editor *SectionEditor) *landing.Page {
 	brandName := snap.Brand.Name
 	if brandName == "" {
 		brandName = snap.Settings.Domain
 	}
 	if brandName == "" {
-		brandName = "Public site"
+		brandName = defaultName
 	}
 
 	brand := landing.Brand{
 		Name:    brandName,
-		Tagline: snap.Settings.KnownAs,
+		Tagline: firstName(snap.Settings.OtherNames()),
 		// The logo is the app's icon, a square mark: the header writes the name beside it.
 		CompactLogoSrc: snap.Brand.LogoURL,
 		LogoAlt:        brandName,
@@ -43,7 +57,7 @@ func RenderLandingWithClick(snap Snapshot, onSection func(Section)) *landing.Pag
 	contact := landing.Contact{
 		Phone:   input.FormatPhone(snap.Brand.Phone),
 		Email:   snap.Brand.Email,
-		Address: snap.Brand.Address,
+		Address: fullAddress(snap.Brand),
 	}
 
 	// Anchors first: the hero's call to action points at a section drawn after it.
@@ -64,11 +78,20 @@ func RenderLandingWithClick(snap Snapshot, onSection func(Section)) *landing.Pag
 		if sec.Kind == SectionHero {
 			label = homeLabel
 		}
-		menu = append(menu, landing.Link{Label: label, Href: "#" + anchors[i]})
+		draft := editor != nil && !sec.IsVisible
+		if !draft {
+			menu = append(menu, landing.Link{Label: label, Href: "#" + anchors[i]})
+		}
 		sectionEl := sectionFor(sec, snap, contact, brandName, heroAction(shown, anchors, i)).At(anchors[i])
-		if onSection != nil {
-			clicked := sec
-			sectionEl.OnClick(func() { onSection(clicked) })
+		if editor != nil {
+			edited := sec
+			sectionEl.OnEdit(editor.Label(edited),
+				func() bool { return editor.Chosen(edited) },
+				func() { editor.Open(edited) })
+			if draft {
+				sectionEl.AsDraft()
+			}
+			editor.Drawn(edited, sectionEl)
 		}
 		body = append(body, sectionEl)
 	}
@@ -82,34 +105,20 @@ func RenderLandingWithClick(snap Snapshot, onSection func(Section)) *landing.Pag
 	sections = append(sections, landing.FooterContact(contact, menu...))
 
 	page := landing.New(brand, sections...)
-	desc := snap.Settings.MetaDescription
-	if desc == "" {
-		for _, sec := range shown {
-			if sec.Kind == SectionHero && sec.Subtitle != "" {
-				desc = sec.Subtitle
-				break
-			}
-		}
-	}
-	// Both names in the title: the one on the door and the one the city uses, so a search for either finds the page.
-	title := brandName
-	if snap.Settings.KnownAs != "" {
-		title += " · " + snap.Settings.KnownAs
-	}
-	canonical := ""
-	if snap.Settings.Domain != "" {
-		canonical = "https://" + snap.Settings.Domain + "/"
-	}
+	desc := searchDescription(snap.Settings, shown)
 	return page.WithSEO(html.DocumentOptions{
-		Lang:        "es",
-		Title:       title,
-		Description: desc,
-		Canonical:   canonical,
-		CSSURL:      "/style.css",
-		ThemeURL:    snap.ThemeURL,
-		JSURL:       snap.ScriptURL,
-		FaviconURL:  snap.Brand.LogoURL,
-		JSONLD:      JSONLD(snap),
+		Lang:               "es",
+		Title:              SearchTitle(snap),
+		Description:        desc,
+		Canonical:          pageAddress(snap, homePage),
+		Image:              shareImage(snap, shown),
+		SiteName:           SiteName(snap),
+		GoogleVerification: snap.Settings.GoogleVerification,
+		CSSURL:             "/style.css",
+		ThemeURL:           snap.ThemeURL,
+		JSURL:              snap.ScriptURL,
+		FaviconURL:         snap.Brand.LogoURL,
+		JSONLD:             JSONLD(snap),
 	})
 }
 
@@ -177,7 +186,7 @@ func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName s
 		}
 		slides := make([]landing.Slide, 0, len(images))
 		for _, img := range images {
-			slides = append(slides, landing.Slide{Image: img})
+			slides = append(slides, landing.Slide{Image: img, Alt: placeName(snap.Brand)})
 		}
 		return landing.Hero(title, sec.Subtitle, ctas, slides...)
 	case SectionAbout:
@@ -259,6 +268,8 @@ func PageHTML(snap Snapshot, page PublicPage) string {
 		Lang:        "es",
 		Title:       title,
 		Description: page.Description,
+		Canonical:   pageAddress(snap, page.Path),
+		SiteName:    SiteName(snap),
 		CSSURL:      "/style.css",
 		ThemeURL:    snap.ThemeURL,
 		JSURL:       snap.ScriptURL,
@@ -271,45 +282,17 @@ func PageHTML(snap Snapshot, page PublicPage) string {
 	return html.DocumentString(doc, sprite, page.Body)
 }
 
-// JSONLD produces a schema.org JSON-LD document from the public Snapshot.
-func JSONLD(snap Snapshot) string {
-	b := fmt.Convert(`{"@context":"https://schema.org","@type":"Organization"`)
-	if snap.Brand.Name != "" {
-		b.Write(`,"name":"` + escapeJSON(snap.Brand.Name) + `"`)
-	}
-	if snap.Settings.KnownAs != "" {
-		b.Write(`,"alternateName":"` + escapeJSON(snap.Settings.KnownAs) + `"`)
-	}
-	if snap.Settings.Domain != "" {
-		b.Write(`,"url":"https://` + escapeJSON(snap.Settings.Domain) + `"`)
-	}
-	if snap.Settings.MetaDescription != "" {
-		b.Write(`,"description":"` + escapeJSON(snap.Settings.MetaDescription) + `"`)
-	}
-	if snap.Brand.Phone != "" {
-		b.Write(`,"telephone":"` + escapeJSON(snap.Brand.Phone) + `"`)
-	}
-	if snap.Brand.Email != "" {
-		b.Write(`,"email":"` + escapeJSON(snap.Brand.Email) + `"`)
-	}
-	if snap.Brand.Address != "" {
-		b.Write(`,"address":"` + escapeJSON(snap.Brand.Address) + `"`)
-	}
-	b.Write(`}`)
-	return b.String()
-}
-
 // LLMsTxt produces the markdown summary read by AI assistants and search engines.
 func LLMsTxt(snap Snapshot) string {
 	b := fmt.Convert("# ")
 	if snap.Brand.Name != "" {
 		b.Write(snap.Brand.Name)
 	} else {
-		b.Write("Public site")
+		b.Write(defaultName)
 	}
 	b.Write("\n\n")
-	if snap.Settings.KnownAs != "" {
-		b.Write("También conocido como: " + snap.Settings.KnownAs + "\n\n")
+	if names := snap.Settings.OtherNames(); len(names) > 0 {
+		b.Write("También conocido como: " + fmt.Convert(names).Join(", ").String() + "\n\n")
 	}
 	if snap.Settings.MetaDescription != "" {
 		b.Write("> " + snap.Settings.MetaDescription + "\n\n")
@@ -317,7 +300,7 @@ func LLMsTxt(snap Snapshot) string {
 	if snap.Brand.Address != "" || snap.Brand.Phone != "" || snap.Brand.Email != "" {
 		b.Write("## Contacto\n")
 		if snap.Brand.Address != "" {
-			b.Write("- Dirección: " + snap.Brand.Address + "\n")
+			b.Write("- Dirección: " + fullAddress(snap.Brand) + "\n")
 		}
 		if snap.Brand.Phone != "" {
 			b.Write("- Teléfono: " + snap.Brand.Phone + "\n")
@@ -355,11 +338,5 @@ func LLMsTxt(snap Snapshot) string {
 			b.Write("- " + h.Days + ": " + h.Hours + "\n")
 		}
 	}
-	return b.String()
-}
-
-func escapeJSON(s string) string {
-	b := fmt.Convert("")
-	escape.JSON(b, s)
 	return b.String()
 }

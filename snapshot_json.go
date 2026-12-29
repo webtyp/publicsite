@@ -11,6 +11,9 @@ func (b *BrandInfo) EncodeFields(w model.FieldWriter) {
 	if b.Address != "" {
 		w.String("address", b.Address)
 	}
+	if b.City != "" {
+		w.String("city", b.City)
+	}
 	if b.Phone != "" {
 		w.String("phone", b.Phone)
 	}
@@ -31,6 +34,9 @@ func (b *BrandInfo) DecodeFields(r model.FieldReader) {
 	}
 	if v, ok := r.String("address"); ok {
 		b.Address = v
+	}
+	if v, ok := r.String("city"); ok {
+		b.City = v
 	}
 	if v, ok := r.String("phone"); ok {
 		b.Phone = v
@@ -125,6 +131,15 @@ func (h *HoursItem) EncodeFields(w model.FieldWriter) {
 	if h.Hours != "" {
 		w.String("hours", h.Hours)
 	}
+	if h.Weekday != 0 {
+		w.Int("weekday", int64(h.Weekday))
+	}
+	if h.Opens != "" {
+		w.String("opens", h.Opens)
+	}
+	if h.Closes != "" {
+		w.String("closes", h.Closes)
+	}
 }
 
 func (h *HoursItem) DecodeFields(r model.FieldReader) {
@@ -133,6 +148,15 @@ func (h *HoursItem) DecodeFields(r model.FieldReader) {
 	}
 	if v, ok := r.String("hours"); ok {
 		h.Hours = v
+	}
+	if v, ok := r.Int("weekday"); ok {
+		h.Weekday = int(v)
+	}
+	if v, ok := r.String("opens"); ok {
+		h.Opens = v
+	}
+	if v, ok := r.String("closes"); ok {
+		h.Closes = v
 	}
 }
 
@@ -161,12 +185,6 @@ func (s *Snapshot) IsNil() bool { return s == nil }
 // EncodeFields serializes the public projection of Snapshot for the in-browser preview (/site/snapshot.json).
 func (s *Snapshot) EncodeFields(w model.FieldWriter) {
 	w.Object("brand", &s.Brand)
-	if s.PrimaryColor != "" {
-		w.String("primary_color", s.PrimaryColor)
-	}
-	if s.AccentColor != "" {
-		w.String("accent_color", s.AccentColor)
-	}
 	if len(s.Specialties) > 0 {
 		arr := w.Array("specialties", len(s.Specialties))
 		for i := range s.Specialties {
@@ -202,12 +220,6 @@ func (s *Snapshot) EncodeFields(w model.FieldWriter) {
 // DecodeFields restores the public projection of Snapshot received from /site/snapshot.json.
 func (s *Snapshot) DecodeFields(r model.FieldReader) {
 	r.Object("brand", &s.Brand)
-	if v, ok := r.String("primary_color"); ok {
-		s.PrimaryColor = v
-	}
-	if v, ok := r.String("accent_color"); ok {
-		s.AccentColor = v
-	}
 	if ar, ok := r.Array("specialties"); ok {
 		for i := 0; i < ar.Len(); i++ {
 			var item ServiceItem

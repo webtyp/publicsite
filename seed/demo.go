@@ -3,6 +3,8 @@ package seed
 import (
 	"webtyp.com/crud"
 	"webtyp.com/ddl"
+	"webtyp.com/events/inprocess"
+	"webtyp.com/model"
 	"webtyp.com/orm"
 	"webtyp.com/publicsite"
 	"webtyp.com/publicsite/migrate"
@@ -13,6 +15,8 @@ import (
 	"webtyp.com/view"
 )
 
+// demoPublisher plays the destination of the site: nothing leaves the page, and everything the editor does around a
+// publish (the notice, «Last publication», the cleared list of changes) happens for real.
 type demoPublisher struct{}
 
 func (demoPublisher) Publish(_ []publicsite.Artifact, _ string) (publicsite.Publication, error) {
@@ -34,6 +38,11 @@ func Demo() (view.Demo, error) {
 	if err := Load(mod); err != nil {
 		return view.Demo{}, err
 	}
+	if err := publishOnce(mod); err != nil {
+		return view.Demo{}, err
+	}
+	broker := &inprocess.Broker{}
+	mod.WatchPublicModules(broker) // after the seed: what the person changes is what counts as unpublished
 	now := time.NowNano()
 	store := mod.StorePendingChange()
 	for _, ch := range []*publicsite.PendingChange{
@@ -69,9 +78,29 @@ func Demo() (view.Demo, error) {
 		Timezone:   "America/Santiago",
 		Cases:      []view.DemoCase{{ActingAs: demoUser}},
 		Modules:    []crud.Module{mod},
+		Events:     broker,
 		Migrations: []ddl.Step{{Name: publicsite.ModelName, Run: migrate.Migrate}},
 		Screens: func(d view.BrowserDeps) []view.Screen {
 			return ui.ScreensWithPreview(d, DemoSnapshot)
 		},
 	}, nil
+}
+
+// publishOnce presses Publish as the editor does, so the demo opens with a site already published once.
+func publishOnce(m *publicsite.Module) error {
+	c := crud.LoopbackActingAs(nil, demoUser, m)
+	var settings publicsite.SettingsList
+	var err error
+	c.Call(crudOp(publicsite.SettingsModel.Name, model.Read), &crud.ReadArgs{Limit: 1}, &settings, func(e error) { err = e })
+	if err != nil {
+		return err
+	}
+	for _, s := range settings {
+		c.Call(crudOp(publicsite.SettingsModel.Name, model.Update), &crud.UpdateArgs{
+			IDs:    []string{s.Id},
+			Fields: []string{publicsite.Settings_.PublishRequestedAt},
+			Record: &publicsite.Settings{PublishRequestedAt: time.NowNano()},
+		}, nil, func(e error) { err = e })
+	}
+	return err
 }

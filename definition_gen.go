@@ -3,71 +3,134 @@
 package publicsite
 
 import (
-	"webtyp.com/model"
 	"webtyp.com/crud"
+	"webtyp.com/model"
 	"webtyp.com/storage"
 	"webtyp.com/time"
 )
 
 type Settings struct {
-	Id string
-	TenantId string
-	Domain string
-	Theme string
-	KnownAs string
-	MetaDescription string
-	PrimaryColor string
-	AccentColor string
-	IsPublished bool
+	Id                 string
+	TenantId           string
+	Domain             string
+	Theme              string
+	KnownAs            string
+	MetaDescription    string
+	GoogleVerification string
+	MapsUrl            string
+	InstagramUrl       string
+	PrimaryColor       string
+	AccentColor        string
+	IsPublished        bool
 	PublishRequestedAt time.Nano
-	LastPublication string
-	UpdatedAt time.Nano
+	LastPublication    string
+	UpdatedAt          time.Nano
 }
 
 func (m *Settings) ModelName() string { return "public_site_settings" }
 
 func (m *Settings) Schema() []model.Field { return SettingsModel.Fields }
 
-func (m *Settings) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.KnownAs, &m.MetaDescription, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.PublishRequestedAt), &m.LastPublication, (*int64)(&m.UpdatedAt)} }
+func (m *Settings) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.Domain, &m.Theme, &m.KnownAs, &m.MetaDescription, &m.GoogleVerification, &m.MapsUrl, &m.InstagramUrl, &m.PrimaryColor, &m.AccentColor, &m.IsPublished, (*int64)(&m.PublishRequestedAt), &m.LastPublication, (*int64)(&m.UpdatedAt)}
+}
 
 func (m *Settings) IsNil() bool { return m == nil }
 
 func (m *Settings) EncodeFields(w model.FieldWriter) {
-	if m.Id != "" { w.String("id", m.Id) }
+	if m.Id != "" {
+		w.String("id", m.Id)
+	}
 	w.String("tenant_id", m.TenantId)
 	w.String("domain", m.Domain)
 	w.String("theme", m.Theme)
-	if m.KnownAs != "" { w.String("known_as", m.KnownAs) }
-	if m.MetaDescription != "" { w.String("meta_description", m.MetaDescription) }
-	if m.PrimaryColor != "" { w.String("primary_color", m.PrimaryColor) }
-	if m.AccentColor != "" { w.String("accent_color", m.AccentColor) }
+	if m.KnownAs != "" {
+		w.String("known_as", m.KnownAs)
+	}
+	if m.MetaDescription != "" {
+		w.String("meta_description", m.MetaDescription)
+	}
+	if m.GoogleVerification != "" {
+		w.String("google_verification", m.GoogleVerification)
+	}
+	if m.MapsUrl != "" {
+		w.String("maps_url", m.MapsUrl)
+	}
+	if m.InstagramUrl != "" {
+		w.String("instagram_url", m.InstagramUrl)
+	}
+	if m.PrimaryColor != "" {
+		w.String("primary_color", m.PrimaryColor)
+	}
+	if m.AccentColor != "" {
+		w.String("accent_color", m.AccentColor)
+	}
 	w.Bool("is_published", m.IsPublished)
-	if m.PublishRequestedAt != 0 { w.Int("publish_requested_at", int64(m.PublishRequestedAt)) }
-	if m.LastPublication != "" { w.String("last_publication", m.LastPublication) }
-	if m.UpdatedAt != 0 { w.Int("updated_at", int64(m.UpdatedAt)) }
+	if m.PublishRequestedAt != 0 {
+		w.Int("publish_requested_at", int64(m.PublishRequestedAt))
+	}
+	if m.LastPublication != "" {
+		w.String("last_publication", m.LastPublication)
+	}
+	if m.UpdatedAt != 0 {
+		w.Int("updated_at", int64(m.UpdatedAt))
+	}
 }
 
 func (m *Settings) DecodeFields(r model.FieldReader) {
-	if v, ok := r.String("id"); ok { m.Id = v }
-	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
-	if v, ok := r.String("domain"); ok { m.Domain = v }
-	if v, ok := r.String("theme"); ok { m.Theme = v }
-	if v, ok := r.String("known_as"); ok { m.KnownAs = v }
-	if v, ok := r.String("meta_description"); ok { m.MetaDescription = v }
-	if v, ok := r.String("primary_color"); ok { m.PrimaryColor = v }
-	if v, ok := r.String("accent_color"); ok { m.AccentColor = v }
-	if v, ok := r.Bool("is_published"); ok { m.IsPublished = v }
-	if v, ok := r.Int("publish_requested_at"); ok { m.PublishRequestedAt = time.Nano(v) }
-	if v, ok := r.String("last_publication"); ok { m.LastPublication = v }
-	if v, ok := r.Int("updated_at"); ok { m.UpdatedAt = time.Nano(v) }
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("domain"); ok {
+		m.Domain = v
+	}
+	if v, ok := r.String("theme"); ok {
+		m.Theme = v
+	}
+	if v, ok := r.String("known_as"); ok {
+		m.KnownAs = v
+	}
+	if v, ok := r.String("meta_description"); ok {
+		m.MetaDescription = v
+	}
+	if v, ok := r.String("google_verification"); ok {
+		m.GoogleVerification = v
+	}
+	if v, ok := r.String("maps_url"); ok {
+		m.MapsUrl = v
+	}
+	if v, ok := r.String("instagram_url"); ok {
+		m.InstagramUrl = v
+	}
+	if v, ok := r.String("primary_color"); ok {
+		m.PrimaryColor = v
+	}
+	if v, ok := r.String("accent_color"); ok {
+		m.AccentColor = v
+	}
+	if v, ok := r.Bool("is_published"); ok {
+		m.IsPublished = v
+	}
+	if v, ok := r.Int("publish_requested_at"); ok {
+		m.PublishRequestedAt = time.Nano(v)
+	}
+	if v, ok := r.String("last_publication"); ok {
+		m.LastPublication = v
+	}
+	if v, ok := r.Int("updated_at"); ok {
+		m.UpdatedAt = time.Nano(v)
+	}
 }
 
 type SettingsList []*Settings
 
-func (s *SettingsList) Len() int             { return len(*s) }
-func (s *SettingsList) At(i int) model.Fielder { return (*s)[i] }
-func (s *SettingsList) Append() model.Fielder  { v := &Settings{}; *s = append(*s, v); return v }
-func (s *SettingsList) IsNil() bool          { return s == nil }
+func (s *SettingsList) Len() int                         { return len(*s) }
+func (s *SettingsList) At(i int) model.Fielder           { return (*s)[i] }
+func (s *SettingsList) Append() model.Fielder            { v := &Settings{}; *s = append(*s, v); return v }
+func (s *SettingsList) IsNil() bool                      { return s == nil }
 func (s *SettingsList) EncodeFields(_ model.FieldWriter) {}
 func (s *SettingsList) DecodeFields(_ model.FieldReader) {}
 
@@ -81,47 +144,53 @@ func (*SettingsList) Allow() model.Action { return SettingsModel.Allow }
 func (*Settings) OneRecordPerTenant() bool { return SettingsModel.OneRecordPerTenant }
 
 func (m *Settings) Item() model.Item {
-	return model.Item{ID: m.Id, Label: m.Domain, Description: m.MetaDescription, Badge: m.Theme}
+	return model.Item{ID: m.Id, Label: m.Domain, Badge: m.Theme}
 }
 
 func (*Settings) Indexes() []model.Index { return SettingsModel.Indexes }
 
 var Settings_ = struct {
-	Id string
-	TenantId string
-	Domain string
-	Theme string
-	KnownAs string
-	MetaDescription string
-	PrimaryColor string
-	AccentColor string
-	IsPublished string
+	Id                 string
+	TenantId           string
+	Domain             string
+	Theme              string
+	KnownAs            string
+	MetaDescription    string
+	GoogleVerification string
+	MapsUrl            string
+	InstagramUrl       string
+	PrimaryColor       string
+	AccentColor        string
+	IsPublished        string
 	PublishRequestedAt string
-	LastPublication string
-	UpdatedAt string
+	LastPublication    string
+	UpdatedAt          string
 }{
-	Id: "id",
-	TenantId: "tenant_id",
-	Domain: "domain",
-	Theme: "theme",
-	KnownAs: "known_as",
-	MetaDescription: "meta_description",
-	PrimaryColor: "primary_color",
-	AccentColor: "accent_color",
-	IsPublished: "is_published",
+	Id:                 "id",
+	TenantId:           "tenant_id",
+	Domain:             "domain",
+	Theme:              "theme",
+	KnownAs:            "known_as",
+	MetaDescription:    "meta_description",
+	GoogleVerification: "google_verification",
+	MapsUrl:            "maps_url",
+	InstagramUrl:       "instagram_url",
+	PrimaryColor:       "primary_color",
+	AccentColor:        "accent_color",
+	IsPublished:        "is_published",
 	PublishRequestedAt: "publish_requested_at",
-	LastPublication: "last_publication",
-	UpdatedAt: "updated_at",
+	LastPublication:    "last_publication",
+	UpdatedAt:          "updated_at",
 }
 
 type Section struct {
-	Id string
-	TenantId string
-	Kind string
-	Title string
-	Subtitle string
-	Body string
-	Position int64
+	Id        string
+	TenantId  string
+	Kind      string
+	Title     string
+	Subtitle  string
+	Body      string
+	Position  int64
 	IsVisible bool
 	UpdatedAt time.Nano
 }
@@ -130,40 +199,70 @@ func (m *Section) ModelName() string { return "public_site_section" }
 
 func (m *Section) Schema() []model.Field { return SectionModel.Fields }
 
-func (m *Section) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Kind, &m.Title, &m.Subtitle, &m.Body, &m.Position, &m.IsVisible, (*int64)(&m.UpdatedAt)} }
+func (m *Section) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.Kind, &m.Title, &m.Subtitle, &m.Body, &m.Position, &m.IsVisible, (*int64)(&m.UpdatedAt)}
+}
 
 func (m *Section) IsNil() bool { return m == nil }
 
 func (m *Section) EncodeFields(w model.FieldWriter) {
-	if m.Id != "" { w.String("id", m.Id) }
+	if m.Id != "" {
+		w.String("id", m.Id)
+	}
 	w.String("tenant_id", m.TenantId)
 	w.String("kind", m.Kind)
 	w.String("title", m.Title)
-	if m.Subtitle != "" { w.String("subtitle", m.Subtitle) }
-	if m.Body != "" { w.String("body", m.Body) }
-	if m.Position != 0 { w.Int("position", m.Position) }
+	if m.Subtitle != "" {
+		w.String("subtitle", m.Subtitle)
+	}
+	if m.Body != "" {
+		w.String("body", m.Body)
+	}
+	if m.Position != 0 {
+		w.Int("position", m.Position)
+	}
 	w.Bool("is_visible", m.IsVisible)
-	if m.UpdatedAt != 0 { w.Int("updated_at", int64(m.UpdatedAt)) }
+	if m.UpdatedAt != 0 {
+		w.Int("updated_at", int64(m.UpdatedAt))
+	}
 }
 
 func (m *Section) DecodeFields(r model.FieldReader) {
-	if v, ok := r.String("id"); ok { m.Id = v }
-	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
-	if v, ok := r.String("kind"); ok { m.Kind = v }
-	if v, ok := r.String("title"); ok { m.Title = v }
-	if v, ok := r.String("subtitle"); ok { m.Subtitle = v }
-	if v, ok := r.String("body"); ok { m.Body = v }
-	if v, ok := r.Int("position"); ok { m.Position = v }
-	if v, ok := r.Bool("is_visible"); ok { m.IsVisible = v }
-	if v, ok := r.Int("updated_at"); ok { m.UpdatedAt = time.Nano(v) }
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("kind"); ok {
+		m.Kind = v
+	}
+	if v, ok := r.String("title"); ok {
+		m.Title = v
+	}
+	if v, ok := r.String("subtitle"); ok {
+		m.Subtitle = v
+	}
+	if v, ok := r.String("body"); ok {
+		m.Body = v
+	}
+	if v, ok := r.Int("position"); ok {
+		m.Position = v
+	}
+	if v, ok := r.Bool("is_visible"); ok {
+		m.IsVisible = v
+	}
+	if v, ok := r.Int("updated_at"); ok {
+		m.UpdatedAt = time.Nano(v)
+	}
 }
 
 type SectionList []*Section
 
-func (s *SectionList) Len() int             { return len(*s) }
-func (s *SectionList) At(i int) model.Fielder { return (*s)[i] }
-func (s *SectionList) Append() model.Fielder  { v := &Section{}; *s = append(*s, v); return v }
-func (s *SectionList) IsNil() bool          { return s == nil }
+func (s *SectionList) Len() int                         { return len(*s) }
+func (s *SectionList) At(i int) model.Fielder           { return (*s)[i] }
+func (s *SectionList) Append() model.Fielder            { v := &Section{}; *s = append(*s, v); return v }
+func (s *SectionList) IsNil() bool                      { return s == nil }
 func (s *SectionList) EncodeFields(_ model.FieldWriter) {}
 func (s *SectionList) DecodeFields(_ model.FieldReader) {}
 
@@ -187,33 +286,33 @@ func (*Section) Children() []model.Child {
 func (*Section) Indexes() []model.Index { return SectionModel.Indexes }
 
 var Section_ = struct {
-	Id string
-	TenantId string
-	Kind string
-	Title string
-	Subtitle string
-	Body string
-	Position string
+	Id        string
+	TenantId  string
+	Kind      string
+	Title     string
+	Subtitle  string
+	Body      string
+	Position  string
 	IsVisible string
 	UpdatedAt string
 }{
-	Id: "id",
-	TenantId: "tenant_id",
-	Kind: "kind",
-	Title: "title",
-	Subtitle: "subtitle",
-	Body: "body",
-	Position: "position",
+	Id:        "id",
+	TenantId:  "tenant_id",
+	Kind:      "kind",
+	Title:     "title",
+	Subtitle:  "subtitle",
+	Body:      "body",
+	Position:  "position",
 	IsVisible: "is_visible",
 	UpdatedAt: "updated_at",
 }
 
 type Image struct {
-	Id string
-	TenantId string
+	Id        string
+	TenantId  string
 	SectionId string
-	File string
-	FileType string
+	File      string
+	FileType  string
 	CreatedAt time.Nano
 }
 
@@ -221,34 +320,52 @@ func (m *Image) ModelName() string { return "public_site_image" }
 
 func (m *Image) Schema() []model.Field { return ImageModel.Fields }
 
-func (m *Image) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.SectionId, &m.File, &m.FileType, (*int64)(&m.CreatedAt)} }
+func (m *Image) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.SectionId, &m.File, &m.FileType, (*int64)(&m.CreatedAt)}
+}
 
 func (m *Image) IsNil() bool { return m == nil }
 
 func (m *Image) EncodeFields(w model.FieldWriter) {
-	if m.Id != "" { w.String("id", m.Id) }
+	if m.Id != "" {
+		w.String("id", m.Id)
+	}
 	w.String("tenant_id", m.TenantId)
 	w.String("section_id", m.SectionId)
 	w.String("file", m.File)
 	w.String("file_type", m.FileType)
-	if m.CreatedAt != 0 { w.Int("created_at", int64(m.CreatedAt)) }
+	if m.CreatedAt != 0 {
+		w.Int("created_at", int64(m.CreatedAt))
+	}
 }
 
 func (m *Image) DecodeFields(r model.FieldReader) {
-	if v, ok := r.String("id"); ok { m.Id = v }
-	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
-	if v, ok := r.String("section_id"); ok { m.SectionId = v }
-	if v, ok := r.String("file"); ok { m.File = v }
-	if v, ok := r.String("file_type"); ok { m.FileType = v }
-	if v, ok := r.Int("created_at"); ok { m.CreatedAt = time.Nano(v) }
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("section_id"); ok {
+		m.SectionId = v
+	}
+	if v, ok := r.String("file"); ok {
+		m.File = v
+	}
+	if v, ok := r.String("file_type"); ok {
+		m.FileType = v
+	}
+	if v, ok := r.Int("created_at"); ok {
+		m.CreatedAt = time.Nano(v)
+	}
 }
 
 type ImageList []*Image
 
-func (s *ImageList) Len() int             { return len(*s) }
-func (s *ImageList) At(i int) model.Fielder { return (*s)[i] }
-func (s *ImageList) Append() model.Fielder  { v := &Image{}; *s = append(*s, v); return v }
-func (s *ImageList) IsNil() bool          { return s == nil }
+func (s *ImageList) Len() int                         { return len(*s) }
+func (s *ImageList) At(i int) model.Fielder           { return (*s)[i] }
+func (s *ImageList) Append() model.Fielder            { v := &Image{}; *s = append(*s, v); return v }
+func (s *ImageList) IsNil() bool                      { return s == nil }
 func (s *ImageList) EncodeFields(_ model.FieldWriter) {}
 func (s *ImageList) DecodeFields(_ model.FieldReader) {}
 
@@ -266,18 +383,18 @@ func (m *Image) Item() model.Item {
 func (*Image) Indexes() []model.Index { return ImageModel.Indexes }
 
 var Image_ = struct {
-	Id string
-	TenantId string
+	Id        string
+	TenantId  string
 	SectionId string
-	File string
-	FileType string
+	File      string
+	FileType  string
 	CreatedAt string
 }{
-	Id: "id",
-	TenantId: "tenant_id",
+	Id:        "id",
+	TenantId:  "tenant_id",
 	SectionId: "section_id",
-	File: "file",
-	FileType: "file_type",
+	File:      "file",
+	FileType:  "file_type",
 	CreatedAt: "created_at",
 }
 
@@ -288,58 +405,94 @@ func (m *Image) SchemaExt() []model.FieldExt {
 }
 
 type PendingChange struct {
-	Id string
-	TenantId string
-	ModuleName string
-	EntityName string
+	Id          string
+	TenantId    string
+	ModuleName  string
+	EntityName  string
 	SectionKind string
-	RecordId string
+	RecordId    string
 	RecordLabel string
-	ChangeKind string
-	ChangedBy string
-	ChangedAt time.Nano
+	ChangeKind  string
+	ChangedBy   string
+	ChangedAt   time.Nano
 }
 
 func (m *PendingChange) ModelName() string { return "public_site_pending_change" }
 
 func (m *PendingChange) Schema() []model.Field { return PendingChangeModel.Fields }
 
-func (m *PendingChange) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.ModuleName, &m.EntityName, &m.SectionKind, &m.RecordId, &m.RecordLabel, &m.ChangeKind, &m.ChangedBy, (*int64)(&m.ChangedAt)} }
+func (m *PendingChange) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.ModuleName, &m.EntityName, &m.SectionKind, &m.RecordId, &m.RecordLabel, &m.ChangeKind, &m.ChangedBy, (*int64)(&m.ChangedAt)}
+}
 
 func (m *PendingChange) IsNil() bool { return m == nil }
 
 func (m *PendingChange) EncodeFields(w model.FieldWriter) {
-	if m.Id != "" { w.String("id", m.Id) }
+	if m.Id != "" {
+		w.String("id", m.Id)
+	}
 	w.String("tenant_id", m.TenantId)
 	w.String("module_name", m.ModuleName)
 	w.String("entity_name", m.EntityName)
-	if m.SectionKind != "" { w.String("section_kind", m.SectionKind) }
-	if m.RecordId != "" { w.String("record_id", m.RecordId) }
-	if m.RecordLabel != "" { w.String("record_label", m.RecordLabel) }
+	if m.SectionKind != "" {
+		w.String("section_kind", m.SectionKind)
+	}
+	if m.RecordId != "" {
+		w.String("record_id", m.RecordId)
+	}
+	if m.RecordLabel != "" {
+		w.String("record_label", m.RecordLabel)
+	}
 	w.String("change_kind", m.ChangeKind)
-	if m.ChangedBy != "" { w.String("changed_by", m.ChangedBy) }
+	if m.ChangedBy != "" {
+		w.String("changed_by", m.ChangedBy)
+	}
 	w.Int("changed_at", int64(m.ChangedAt))
 }
 
 func (m *PendingChange) DecodeFields(r model.FieldReader) {
-	if v, ok := r.String("id"); ok { m.Id = v }
-	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
-	if v, ok := r.String("module_name"); ok { m.ModuleName = v }
-	if v, ok := r.String("entity_name"); ok { m.EntityName = v }
-	if v, ok := r.String("section_kind"); ok { m.SectionKind = v }
-	if v, ok := r.String("record_id"); ok { m.RecordId = v }
-	if v, ok := r.String("record_label"); ok { m.RecordLabel = v }
-	if v, ok := r.String("change_kind"); ok { m.ChangeKind = v }
-	if v, ok := r.String("changed_by"); ok { m.ChangedBy = v }
-	if v, ok := r.Int("changed_at"); ok { m.ChangedAt = time.Nano(v) }
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("module_name"); ok {
+		m.ModuleName = v
+	}
+	if v, ok := r.String("entity_name"); ok {
+		m.EntityName = v
+	}
+	if v, ok := r.String("section_kind"); ok {
+		m.SectionKind = v
+	}
+	if v, ok := r.String("record_id"); ok {
+		m.RecordId = v
+	}
+	if v, ok := r.String("record_label"); ok {
+		m.RecordLabel = v
+	}
+	if v, ok := r.String("change_kind"); ok {
+		m.ChangeKind = v
+	}
+	if v, ok := r.String("changed_by"); ok {
+		m.ChangedBy = v
+	}
+	if v, ok := r.Int("changed_at"); ok {
+		m.ChangedAt = time.Nano(v)
+	}
 }
 
 type PendingChangeList []*PendingChange
 
-func (s *PendingChangeList) Len() int             { return len(*s) }
+func (s *PendingChangeList) Len() int               { return len(*s) }
 func (s *PendingChangeList) At(i int) model.Fielder { return (*s)[i] }
-func (s *PendingChangeList) Append() model.Fielder  { v := &PendingChange{}; *s = append(*s, v); return v }
-func (s *PendingChangeList) IsNil() bool          { return s == nil }
+func (s *PendingChangeList) Append() model.Fielder {
+	v := &PendingChange{}
+	*s = append(*s, v)
+	return v
+}
+func (s *PendingChangeList) IsNil() bool                      { return s == nil }
 func (s *PendingChangeList) EncodeFields(_ model.FieldWriter) {}
 func (s *PendingChangeList) DecodeFields(_ model.FieldReader) {}
 
@@ -357,27 +510,27 @@ func (m *PendingChange) Item() model.Item {
 func (*PendingChange) Indexes() []model.Index { return PendingChangeModel.Indexes }
 
 var PendingChange_ = struct {
-	Id string
-	TenantId string
-	ModuleName string
-	EntityName string
+	Id          string
+	TenantId    string
+	ModuleName  string
+	EntityName  string
 	SectionKind string
-	RecordId string
+	RecordId    string
 	RecordLabel string
-	ChangeKind string
-	ChangedBy string
-	ChangedAt string
+	ChangeKind  string
+	ChangedBy   string
+	ChangedAt   string
 }{
-	Id: "id",
-	TenantId: "tenant_id",
-	ModuleName: "module_name",
-	EntityName: "entity_name",
+	Id:          "id",
+	TenantId:    "tenant_id",
+	ModuleName:  "module_name",
+	EntityName:  "entity_name",
 	SectionKind: "section_kind",
-	RecordId: "record_id",
+	RecordId:    "record_id",
 	RecordLabel: "record_label",
-	ChangeKind: "change_kind",
-	ChangedBy: "changed_by",
-	ChangedAt: "changed_at",
+	ChangeKind:  "change_kind",
+	ChangedBy:   "changed_by",
+	ChangedAt:   "changed_at",
 }
 
 // ModelName is the module identity: Definition.Name.
@@ -391,21 +544,21 @@ func (m *Module) Definition() model.ModuleDefinition { return Definition }
 // MountOperations offers every entity of the module: the actions its model allows, with crud's validation and the rules written in rule_*.go.
 func (m *Module) MountOperations(reg crud.Registry) {
 	reg.AddStoredEntity(crud.StoredEntity{
-		Model: &Settings{},
+		Model:   &Settings{},
 		NewList: func() model.ModelSlice { return &SettingsList{} },
-		Store: m.StoreSettings(),
-		Rules: SettingsModel.Rules,
-		MFA: SettingsModel.MFA,
+		Store:   m.StoreSettings(),
+		Rules:   SettingsModel.Rules,
+		MFA:     SettingsModel.MFA,
 		Update: func(a crud.CurrentUser, tx crud.Tx, old, next model.Model, fields []string) (crud.RuleAnswer, error) {
 			return next.(*Settings).Update(a, tx, old.(*Settings), fields, m)
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{
-		Model: &Section{},
+		Model:   &Section{},
 		NewList: func() model.ModelSlice { return &SectionList{} },
-		Store: m.StoreSection(),
-		Rules: SectionModel.Rules,
-		MFA: SectionModel.MFA,
+		Store:   m.StoreSection(),
+		Rules:   SectionModel.Rules,
+		MFA:     SectionModel.MFA,
 		Create: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
 			return rec.(*Section).Create(a, tx, m)
 		},
@@ -417,20 +570,20 @@ func (m *Module) MountOperations(reg crud.Registry) {
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{
-		Model: &Image{},
+		Model:   &Image{},
 		NewList: func() model.ModelSlice { return &ImageList{} },
-		Store: m.StoreImage(),
-		Rules: ImageModel.Rules,
-		MFA: ImageModel.MFA,
+		Store:   m.StoreImage(),
+		Rules:   ImageModel.Rules,
+		MFA:     ImageModel.MFA,
 		Search: func(a crud.CurrentUser, filter model.Model) ([]storage.Condition, error) {
 			return (&Image{}).Search(a, filter.(*Image), m)
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{
-		Model: &PendingChange{},
+		Model:   &PendingChange{},
 		NewList: func() model.ModelSlice { return &PendingChangeList{} },
-		Store: m.StorePendingChange(),
-		Rules: PendingChangeModel.Rules,
-		MFA: PendingChangeModel.MFA,
+		Store:   m.StorePendingChange(),
+		Rules:   PendingChangeModel.Rules,
+		MFA:     PendingChangeModel.MFA,
 	})
 }

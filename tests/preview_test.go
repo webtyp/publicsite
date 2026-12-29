@@ -83,8 +83,8 @@ func TestPreview_ShowsPendingBadgeAndList(t *testing.T) {
 		t.Fatalf("expected red pending badge with count 1, got badge=%+v", badge)
 	}
 	preview.Activate()
-	rendered := preview.String()
+	rendered := screens[0].FloatingOver.Footer.String()
 	if !strings.Contains(rendered, "Dra. Ana Pérez") {
-		t.Fatalf("expected pending change label in preview summary, got %q", rendered)
+		t.Fatalf("expected pending change label at the foot of the drawer, got %q", rendered)
 	}
 }

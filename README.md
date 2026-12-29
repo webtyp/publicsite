@@ -52,8 +52,8 @@ site.WithPublisher(backend.WorkerPublisher{
 site.WatchPublicModules(subscriber, organization.Definition, businesscalendar.Definition)
 ```
 
-4. **Screens:** the browser side lives in [`ui/`](ui/module.go): preview, «Public site» (one record: settings, the
-   **Publish** button and «Last publication») and «Site sections».
+4. **Screens:** the browser side lives in [`ui/`](ui/module.go): preview, «Public site» (one record: settings),
+   «Site sections», and at the foot of the drawer the **Publish** button with «Last publication» under it.
 
 ## Documentation Map
 

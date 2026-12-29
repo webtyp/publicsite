@@ -53,16 +53,17 @@ func (m *Module) WithPublisher(pub SitePublisher, stylesheet func() string) *Mod
 }
 
 // BuildArtifacts generates all static files of the public website from snap and the compiled stylesheet, including any
-// extra static pages declared by registered SectionTemplates.
+// extra static pages declared by registered SectionTemplates, and what search engines look for (sitemap.xml, robots.txt).
 func BuildArtifacts(snap Snapshot, stylesheet string) []Artifact {
 	files := []Artifact{
-		{Path: "index.html", Content: []byte(SiteHTML(snap))},
+		{Path: homePage, Content: []byte(SiteHTML(snap))},
 		{Path: "llms.txt", Content: []byte(LLMsTxt(snap))},
 		{Path: "schema.json", Content: []byte(JSONLD(snap))},
 	}
 	if stylesheet != "" {
 		files = append(files, Artifact{Path: "style.css", Content: []byte(stylesheet)})
 	}
+	pages := []string{homePage}
 	for _, tmpl := range snap.Templates {
 		if tmpl == nil {
 			continue
@@ -72,7 +73,13 @@ func BuildArtifacts(snap Snapshot, stylesheet string) []Artifact {
 				continue
 			}
 			files = append(files, Artifact{Path: page.Path, Content: []byte(PageHTML(snap, page))})
+			pages = append(pages, page.Path)
 		}
+	}
+	if snap.Settings.Domain != "" {
+		files = append(files,
+			Artifact{Path: sitemapPath, Content: []byte(Sitemap(snap, pages))},
+			Artifact{Path: robotsPath, Content: []byte(RobotsTxt(snap))})
 	}
 	return files
 }

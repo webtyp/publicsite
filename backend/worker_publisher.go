@@ -22,9 +22,11 @@ const PublishedFromBinding = "PUBLISHED_FROM"
 type WorkerPublisher struct {
 	Client     *cloudflareapi.Client // authenticated with a token that may edit the account's Workers
 	AccountID  string
-	WorkerName string   // the Worker that serves the site, created on the first publish, e.g. "clinic-site"
-	Domains    []string // hostnames that serve the site; none serves it on its workers.dev address
-	CopyName   string   // this copy of the app, e.g. "office-server"
+	WorkerName string // the Worker that serves the site, created on the first publish, e.g. "clinic-site"
+	// Domains are the site's hostnames: the first serves it and the others redirect to it. None serves it on its
+	// workers.dev address.
+	Domains  []string
+	CopyName string // this copy of the app, e.g. "office-server"
 	// TakesOverFrom names the copy that published the site until now, to take the site over from it on purpose;
 	// empty publishes only a site that is new or already this copy's.
 	TakesOverFrom string
@@ -56,13 +58,18 @@ func (w WorkerPublisher) Publish(files []publicsite.Artifact, message string) (p
 	for i, f := range files {
 		siteFiles[i] = cloudflareapi.File{Path: f.Path, Content: f.Content}
 	}
+	var serving, redirected []string
+	if len(w.Domains) > 0 {
+		serving, redirected = w.Domains[:1], w.Domains[1:]
+	}
 	address, err := w.Client.DeployStaticSite(cloudflareapi.StaticSite{
-		AccountID:  w.AccountID,
-		WorkerName: w.WorkerName,
-		Files:      siteFiles,
-		Domains:    w.Domains,
-		Bindings:   []cloudflareapi.Binding{cloudflareapi.TextBinding(PublishedFromBinding, w.CopyName)},
-		Message:    message,
+		AccountID:         w.AccountID,
+		WorkerName:        w.WorkerName,
+		Files:             siteFiles,
+		Domains:           serving,
+		RedirectedDomains: redirected,
+		Bindings:          []cloudflareapi.Binding{cloudflareapi.TextBinding(PublishedFromBinding, w.CopyName)},
+		Message:           message,
 	})
 	if err != nil {
 		return publicsite.Publication{}, err

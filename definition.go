@@ -1,13 +1,15 @@
 package publicsite
 
 import (
+	"webtyp.com/color"
+	"webtyp.com/fmt"
 	"webtyp.com/input"
 	"webtyp.com/model"
 )
 
-// Theme names supported by publicsite.
+// Themes a site can have. Each one is drawn by a layout of the framework; a theme nothing draws is never offered.
 const (
-	ThemeLanding = "landing"
+	ThemeLanding = "landing" // one page with every section, drawn by webtyp/layout/landing
 )
 
 // Section kind codes: the closed list of page templates a section can be. Each one is drawn by one builder of
@@ -30,6 +32,18 @@ const (
 	ChangeRemoved = "removed"
 )
 
+// subtitleText admits the prose under a section title. A line break is taken and drawn as a space.
+var subtitleText = model.Permitted{
+	Letters:   true,
+	Numbers:   true,
+	Tilde:     true,
+	Spaces:    true,
+	BreakLine: true,
+	Extra:     []rune{'.', ',', '-', ':', ';', '(', ')', '!', '?', '¡', '¿', '"', '\'', '/', '&', '%', '+', '°', '«', '»', '–', '—'},
+	Minimum:   1,
+	Maximum:   200,
+}
+
 // markdownBody admits prose and the safe Markdown subset supported by webtyp/markdowntext.
 var markdownBody = model.Permitted{
 	Letters:   true,
@@ -41,13 +55,21 @@ var markdownBody = model.Permitted{
 	Maximum:   8000,
 }
 
-// hexColor admits a colour written as #RRGGBB and nothing else, so a value lands in the site's stylesheet as a colour
-// and never as CSS of its own.
-var hexColor = model.Permitted{Numbers: true, Extra: []rune{'#', 'a', 'b', 'c', 'd', 'e', 'f', 'A', 'B', 'C', 'D', 'E', 'F'},
-	StartWith: &model.Permitted{Extra: []rune{'#'}}, Minimum: 7, Maximum: 7}
+// otherNames admits the names people use for the place, one per line.
+var otherNames = model.Permitted{Letters: true, Numbers: true, Spaces: true, Tilde: true, BreakLine: true,
+	Extra: []rune{'.', ',', '-', '\''}, Minimum: 2, Maximum: 400}
 
-// SettingsModel holds the public website configuration of one tenant: domain, theme, SEO description and publish
-// state. The page itself — hero headline included — is its sections (SectionModel). One row per tenant (like organization.ProfileModel).
+// searchText admits the summary search engines show under the title: prose in one paragraph.
+var searchText = model.Permitted{Letters: true, Numbers: true, Tilde: true, Spaces: true, BreakLine: true,
+	Extra:   []rune{'.', ',', '-', '_', ':', ';', '(', ')', '$', '#', '!', '?', '¡', '¿', '"', '\'', '/', '&', '%', '+', '°', '«', '»', '–', '—', '·', '@'},
+	Maximum: 2000}
+
+// webAddress admits a complete web address; one that does not start with https:// is never written on the site.
+var webAddress = model.Permitted{Letters: true, Numbers: true,
+	Extra: []rune{'.', '-', '_', '/', ':', '?', '=', '&', '%', '@', '!', '+', '~', '#', ','}, Minimum: 12, Maximum: 500}
+
+// SettingsModel holds the public website configuration of one tenant: domain, theme, what search engines show and
+// publish state. The page itself — hero headline included — is its sections (SectionModel). One row per tenant (like organization.ProfileModel).
 // Publish on its screen writes publish_requested_at: the Update rule publishes then and records last_publication.
 var SettingsModel = model.Definition{
 	Name:               "public_site_settings",
@@ -64,24 +86,29 @@ var SettingsModel = model.Definition{
 		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
 		{Name: "domain", Type: input.Text(), Label: "Domain", Help: "Public domain without https://, e.g. example.com.", NotNull: true, Item: model.ItemLabel,
 			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'.', '-'}, Minimum: 3, Maximum: 120}},
-		{Name: "theme", Type: input.Text(), Label: "Theme", Help: "Visual theme package name (default: landing).", NotNull: true, Item: model.ItemBadge,
-			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}, Minimum: 2, Maximum: 40}},
-		{Name: "known_as", Type: input.Text(), Label: "Also known as", Help: "Another name people use for the place, e.g. what the city calls it: shown under the name in the site header and given to search engines, so a search for either name finds the site.", OmitEmpty: true,
-			Permitted: model.Permitted{Letters: true, Numbers: true, Spaces: true, Tilde: true, Extra: []rune{'.', ',', '-', '\''}, Minimum: 2, Maximum: 80}},
-		{Name: "meta_description", Type: input.Textarea(), Label: "SEO description", Help: "Summary used by search engines, Open Graph previews and llms.txt.", OmitEmpty: true, Item: model.ItemDescription},
-		{Name: "primary_color", Type: input.Text(), Label: "Brand color", Help: "Main color of the site as #RRGGBB, e.g. #16a34a: buttons, icons and the footer take it.", OmitEmpty: true,
-			Permitted: hexColor},
-		{Name: "accent_color", Type: input.Text(), Label: "Accent color", Help: "Second color as #RRGGBB, blended with the brand color in gradients.", OmitEmpty: true,
-			Permitted: hexColor},
+		// What «Theme» offers is all it takes. Literals, here and in the colours: definitionc cannot read a constant of this package.
+		{Name: "theme", Type: input.Select(fmt.KeyValue{Key: "landing", Value: "Landing: everything on one page"}), Label: "Theme", Help: "How the site is arranged on the screen.", NotNull: true, Item: model.ItemBadge},
+		// What search engines show and check: written in the «Search engines» tab of the editor (ui.SearchPanel), so none
+		// has an input of its own in the settings form.
+		{Name: "known_as", Type: model.Text(), OmitEmpty: true, Permitted: otherNames}, // one name per line: OtherNames
+		{Name: "meta_description", Type: model.Text(), OmitEmpty: true, Permitted: searchText},
+		{Name: "google_verification", Type: model.Text(), OmitEmpty: true, // the code Google Search Console gives
+			Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}, Minimum: 10, Maximum: 100}},
+		{Name: "maps_url", Type: model.Text(), OmitEmpty: true, Permitted: webAddress}, // the listing in Google Maps
+		{Name: "instagram_url", Type: model.Text(), OmitEmpty: true, Permitted: webAddress},
+		// Until its own are chosen, a site has the colours of the framework's theme (css.ColorPrimary, css.ColorAccent).
+		{Name: "primary_color", Type: color.InputWithDefault("#654FF0"), Label: "Brand color", Help: "Main color of the site: buttons, icons and the footer take it. Press the square to choose it, or paste its code, e.g. #16a34a.", OmitEmpty: true},
+		{Name: "accent_color", Type: color.InputWithDefault("#e8a33d"), Label: "Accent color", Help: "Second color, blended with the brand color in gradients.", OmitEmpty: true},
 		{Name: "is_published", Type: input.Checkbox(), Label: "Published", Help: "Turn on to allow publishing the site."},
 		{Name: "publish_requested_at", Type: model.NanoTime(), OmitEmpty: true},
-		{Name: "last_publication", Type: input.Text(), Label: "Last publication", Help: "When the site last went out, from which copy of the app and to which address.", OmitEmpty: true, ServerOnly: true},
+		// When the site last went out, from which copy of the app and to which address: shown by «Publish» (ui.drawerFooter).
+		{Name: "last_publication", Type: model.Text(), OmitEmpty: true, ServerOnly: true},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
 	},
 }
 
 // SectionModel is one block of the public website: which template it uses (kind), its texts, its place in the page
-// (position) and whether it shows. The page is drawn by walking the visible sections in position order, so adding a
+// (position) and whether it is ready to publish or still a draft (is_visible). The page is drawn by walking the visible sections in position order, so adding a
 // block is adding a row and choosing its template. Its photos are ImageModel rows.
 var SectionModel = model.Definition{
 	Name:    "public_site_section",
@@ -99,11 +126,10 @@ var SectionModel = model.Definition{
 		{Name: "kind", Type: input.Select(), Label: "Section type", Help: "The ready-made template this section uses.", NotNull: true, Item: model.ItemBadge},
 		{Name: "title", Type: input.Text(), Label: "Title", NotNull: true, Item: model.ItemLabel,
 			Permitted: model.Permitted{Letters: true, Tilde: true, Numbers: true, Spaces: true, Extra: []rune{'.', ',', '-', '!', '?', ':', '(', ')'}, Minimum: 1, Maximum: 120}},
-		{Name: "subtitle", Type: input.Text(), Label: "Subtitle", OmitEmpty: true, Item: model.ItemDescription,
-			Permitted: model.Permitted{Letters: true, Tilde: true, Numbers: true, Spaces: true, Extra: []rune{'.', ',', '-', '!', '?', ':', '(', ')'}, Minimum: 1, Maximum: 200}},
+		{Name: "subtitle", Type: input.Textarea(), Label: "Subtitle", OmitEmpty: true, Item: model.ItemDescription, Permitted: subtitleText},
 		{Name: "body", Type: input.Textarea(), Label: "Content", Help: "Optional Markdown text for about or custom sections.", OmitEmpty: true, Permitted: markdownBody},
-		{Name: "position", Type: input.Number(), Label: "Order", Help: "Place of the section in the page: lower numbers go first.", OmitEmpty: true},
-		{Name: "is_visible", Type: input.Checkbox(), Label: "Visible", Help: "Include this section on the site."},
+		{Name: "position", Type: model.Int(), OmitEmpty: true}, // the editor moves sections up and down (view.WithManualOrder)
+		{Name: "is_visible", Type: input.Checkbox(), Label: "Ready to publish", Help: "Until you tick it, the section is a draft: it shows only in this editor and does not go out with the site. Untick it to take a section off the site for a while without losing its text or its photos."},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
 	},
 }

@@ -160,6 +160,8 @@ func projectOrganization(brand *BrandInfo, fields []model.Field, ptrs []any) {
 			brand.Name = v
 		case model.PublicAddress:
 			brand.Address = v
+		case model.PublicCity:
+			brand.City = v
 		case model.PublicPhone:
 			brand.Phone = v
 		case model.PublicEmail:
@@ -235,6 +237,7 @@ func projectPerson(snap *Snapshot, fields []model.Field, ptrs []any) {
 
 func projectHours(snap *Snapshot, fields []model.Field, ptrs []any) {
 	var day string
+	weekday := 0
 	var parts []string
 	for i, f := range fields {
 		if f.PublicRole != model.PublicSchedule {
@@ -243,6 +246,9 @@ func projectHours(snap *Snapshot, fields []model.Field, ptrs []any) {
 		if iv, ok := readPublicInt(ptrs[i]); ok {
 			if day == "" && iv >= 0 && int(iv) < len(weekdayNames) {
 				day = weekdayNames[iv]
+				if weekday = int(iv); weekday == 0 {
+					weekday = 7 // both 0 and 7 are Sunday
+				}
 			}
 			continue
 		}
@@ -254,7 +260,11 @@ func projectHours(snap *Snapshot, fields []model.Field, ptrs []any) {
 		return
 	}
 	hours := strings.Join(parts, " – ")
-	snap.Hours = append(snap.Hours, HoursItem{Days: day, Hours: hours})
+	item := HoursItem{Days: day, Hours: hours}
+	if len(parts) == 2 {
+		item.Weekday, item.Opens, item.Closes = weekday, parts[0], parts[1]
+	}
+	snap.Hours = append(snap.Hours, item)
 }
 
 func projectHoliday(snap *Snapshot, fields []model.Field, ptrs []any) {

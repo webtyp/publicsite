@@ -20,10 +20,10 @@ func (m *Module) WithSprite(markup string) *Module {
 
 // themeCSS is the stylesheet of snap's brand colours, empty when there is no theme or no colour.
 func (m *Module) themeCSS(snap Snapshot) string {
-	if m.theme == nil || (snap.PrimaryColor == "" && snap.AccentColor == "") {
+	if m.theme == nil || (snap.Settings.PrimaryColor == "" && snap.Settings.AccentColor == "") {
 		return ""
 	}
-	return m.theme(snap.PrimaryColor, snap.AccentColor)
+	return m.theme(snap.Settings.PrimaryColor, snap.Settings.AccentColor)
 }
 
 // TintIcon paints an icon made by backend.IconDataURL in color (#RRGGBB): every currentColor of its drawing becomes

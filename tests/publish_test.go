@@ -59,8 +59,8 @@ func TestBuildArtifacts_EmitsAllFiles(t *testing.T) {
 		Settings: publicsite.Settings{Domain: "acme.example", IsPublished: true},
 	}
 	files := publicsite.BuildArtifacts(snap, "/* typed css */")
-	if len(files) != 4 {
-		t.Fatalf("expected 4 artifacts, got %d", len(files))
+	if len(files) != 6 {
+		t.Fatalf("expected 6 artifacts, got %d", len(files))
 	}
 	seen := map[string]string{}
 	for _, f := range files {
@@ -111,7 +111,7 @@ func TestPublishNow_RespectsIsPublishedFlag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PublishNow published: %v", err)
 	}
-	if spy.calls != 1 || len(spy.files) != 4 || pub.PublishedFrom != "office" {
+	if spy.calls != 1 || len(spy.files) != 6 || pub.PublishedFrom != "office" {
 		t.Fatalf("unexpected publish call: calls=%d files=%d publication=%+v", spy.calls, len(spy.files), pub)
 	}
 }

@@ -10,16 +10,17 @@ import (
 
 // Module manages the public website configuration, sections, live rendering and publishing of one tenant.
 type Module struct {
-	db         *orm.DB
-	ids        model.IDGenerator
-	tenantID   string
-	source     Source
-	templates  []SectionTemplate
-	publisher  SitePublisher
-	stylesheet func() string
-	theme      func(primary, accent string) string
-	sprite     string
-	script     string
+	db           *orm.DB
+	ids          model.IDGenerator
+	tenantID     string
+	source       Source
+	templates    []SectionTemplate
+	publisher    SitePublisher
+	stylesheet   func() string
+	theme        func(primary, accent string) string
+	sprite       string
+	script       string
+	businessType BusinessType
 
 	publishing      sync.Mutex
 	lastPublication Publication
