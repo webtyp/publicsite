@@ -7,7 +7,7 @@ require (
 	webtyp.com/cloudflareapi v0.1.1
 	webtyp.com/color v0.1.28
 	webtyp.com/components v0.9.2
-	webtyp.com/crud v0.1.1
+	webtyp.com/crud v0.1.2
 	webtyp.com/css v0.4.54
 	webtyp.com/ddl v0.0.70
 	webtyp.com/dom v0.13.49
@@ -23,17 +23,18 @@ require (
 	webtyp.com/js v0.1.15
 	webtyp.com/json v0.5.40
 	webtyp.com/lang v0.1.30
-	webtyp.com/layout v0.4.2
+	webtyp.com/layout v0.4.3
 	webtyp.com/markdowntext v0.1.0
-	webtyp.com/model v0.3.1
+	webtyp.com/model v0.3.2
 	webtyp.com/msgtype v0.1.2
 	webtyp.com/orm v0.12.88
 	webtyp.com/router v0.5.32
+	webtyp.com/schedule v0.0.5
 	webtyp.com/storage v0.2.18
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.10
 	webtyp.com/unixid v0.3.9
-	webtyp.com/view v0.7.2
+	webtyp.com/view v0.7.3
 	webtyp.com/widget v0.6.62
 	webtyp.com/widgetstyle v0.0.18
 )

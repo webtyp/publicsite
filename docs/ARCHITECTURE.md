@@ -5,8 +5,8 @@
 `publicsite` turns the public part of an app's data into a static website. Three things are kept apart:
 
 - **The source**: any copy of the app. A [`Source`](../snapshot.go) loads a [`Snapshot`](../snapshot.go) (brand,
-  specialties, team, hours, holidays) holding only fields marked public; the module adds its own settings, sections and
-  section photos.
+  specialties, team, hours, holidays) holding only fields marked public; the module adds its own settings, sections,
+  notices and photos.
 - **The build**: [`BuildArtifacts`](../publish.go) renders the snapshot with `layout/landing` into `index.html`, the
   stylesheet, the script, JSON-LD, `llms.txt`, `sitemap.xml`, `robots.txt`, the logo and `img/<id>` photos.
 - **The destination**: a [`SitePublisher`](../publish.go) fixed when the module is built
@@ -18,11 +18,12 @@
 | Piece | File | Job |
 |---|---|---|
 | `Settings` (one record per organization, `OneRecordPerTenant`) | [definition.go](../definition.go) | domain, theme, colours, what search engines show (other names, text under the title, Google's code, map and Instagram addresses), `published`, `publish_requested_at`, `last_publication` (server only) |
-| `Section`, `Image`, `PendingChange` | [definition.go](../definition.go) | ordered sections of the landing, their photos, and unpublished changes awaiting Publish |
+| `Section`, `Image`, `PendingChange` | [definition.go](../definition.go) | ordered sections of the landing, their photos, and the changes the site has not gone out with |
+| `Notice`, `NoticeImage`, `PublishedSite` | [definition.go](../definition.go), [facts.go](../facts.go) | what the place tells its visitors first, its photo, and what the site last went out with |
 | `RenderLanding`, `SiteHTML`, `JSONLD`, `LLMsTxt` | [render.go](../render.go) | drawing |
 | `PublishNow`, `WatchPublicModules`, `LastPublication` | [publish.go](../publish.go) | publishing |
 | `backend.WorkerPublisher` | [backend/worker_publisher.go](../backend/worker_publisher.go) | upload to a Cloudflare Worker with static assets |
-| screen | [ui/](../ui/module.go) | single «Website» screen: the live DOM preview in the site's own theme (`css.ThemeWithin`), as its visitors see it: with the drawer open, pressing a section opens it, and only that one is framed and carries a pencil (`layout/landing` `OnEdit`), and beside it a `SideDrawer` with sections, settings and search engines, one step at a time: the list, or the form of the open section under a fixed line that names it and goes back; the tabs, unpublished changes, «Publish» and the last publication never scroll |
+| screen | [ui/](../ui/module.go) | single «Website» screen: the live DOM preview in the site's own theme (`css.ThemeWithin`), as its visitors see it: with the drawer open, pressing a section opens it, and only that one is framed and carries a pencil (`layout/landing` `OnEdit`), and beside it a `SideDrawer` with sections, notices, settings and search engines, one step at a time: the list, or the form of the open section under a fixed line that names it and goes back; the tabs, unpublished changes, «Publish» and the last publication never scroll |
 
 ## 3. Flows
 
@@ -48,7 +49,37 @@ map link, profile address) is pasted.
 **One address.** `backend.WorkerPublisher` serves the site on its first domain and redirects the others (`www`) to it with
 a second small Worker, `<worker>-redirect`.
 
-**Pending changes instead of auto-publish.** `WatchPublicModules` subscribes to the crud events of `publicsite`'s own tables (`public_site_settings`, `public_site_section`, `public_site_image`) and of every entity that declares `PublicKind`. Each change is recorded as a row in `public_site_pending_change` (module, entity, section kind, record id/label, added/updated/removed, actor `crud.Change.UserID`, timestamp) and never publishes automatically. The UI shows a red menu badge (`countbadge.Error`) and a collapsible list of pending changes; pressing **Publish** delivers the site and clears all pending change rows. An entity that does not declare `PublicKind` is never watched, even if a `Source` reads it.
+**Pending changes.** `WatchPublicModules` subscribes to the crud events of `publicsite`'s own tables and of every entity
+that declares `PublicKind`, and records each change as a row in `public_site_pending_change`. The menu carries their count
+and the foot of the drawer lists them; **Publish** delivers the site and clears the ones it read before building it. An
+entity that does not declare `PublicKind` is never watched, even if a `Source` reads it.
+
+**Facts go out by themselves.** A visitor acts on opening hours, closed days, the address or a notice, and nobody remembers
+to press Publish for them. An entity says so with `PublicTiming: model.PublishedOnSave`; the notices always do.
+
+```mermaid
+flowchart TD
+    A[A fact is saved] --> B{May the person publish the site?}
+    B -- no --> C[It waits: «Approve» on its line]
+    C -- approved --> D
+    B -- yes --> D[Last published site + the approved facts]
+    D --> E{Does the destination answer?}
+    E -- yes --> F[On the site: its row is cleared]
+    E -- no --> G[The «facts» task tries again every 5 minutes]
+    G --> D
+```
+
+[facts.go](../facts.go) puts them on top of what the site last went out with (`PublishedSite`), so unpublished texts and
+photos stay where they are, and a fact that waits stays as it was published, deleted ones included. «May publish» is
+`WorksWithAllRecords` or more on `publicsite`. A site nobody has published yet, with other changes waiting, is not
+published by a fact: the first time is a person's decision. Whoever saved is told what became of it (`TopicFacts…`, through
+`WithNotices`); the «daily» task picks up what no event announced, such as holidays loaded by a task.
+
+**Notices.** [notices.go](../notices.go) turns the coming holidays and closures (`ClosedDays`) and the place's own notices
+into a `landing.Board`: a window as the visitor enters, once per visit, and a line at the top that opens it again. The page
+carries every notice with its dates and the visitor's browser shows the ones of the day, so none needs a new publish to
+appear or to leave. A closed day shows from 7 days before, also in the opening hours, `llms.txt` and
+`openingHoursSpecification`. Its reason is public exactly as typed; empty, the page says a default text.
 
 **Order of the sections.** `Section.Position` has no input: the editor shows «Position 2 / 6» with «Move up» and «Move
 down» (`view.WithManualOrder`), a new section goes last, and the preview follows the section that moved. Server and

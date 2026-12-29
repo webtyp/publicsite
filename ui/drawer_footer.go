@@ -3,6 +3,7 @@ package ui
 import (
 	"webtyp.com/crud"
 	"webtyp.com/dom"
+	"webtyp.com/events"
 	"webtyp.com/fmt"
 	"webtyp.com/html"
 	"webtyp.com/lang"
@@ -25,6 +26,8 @@ const (
 	PartPendingToggle  = widget.Part("pending-toggle") // ▴ opens the list, × closes it
 	PartPendingList    = widget.Part("pending-list")
 	PartPendingItem    = widget.Part("pending-item")
+	PartPendingState   = widget.Part("pending-state") // why a change is still here, when Publish is not what it waits for
+	PartApprove        = widget.Part("approve")
 	PartPublish        = widget.Part("publish")
 	PartLast           = widget.Part("last")
 )
@@ -36,6 +39,8 @@ var (
 	clsPendingToggle  = NameDrawerFooter.Class(PartPendingToggle)
 	clsPendingList    = NameDrawerFooter.Class(PartPendingList)
 	clsPendingItem    = NameDrawerFooter.Class(PartPendingItem)
+	clsPendingState   = NameDrawerFooter.Class(PartPendingState)
+	clsApprove        = NameDrawerFooter.Class(PartApprove)
 	clsPublish        = NameDrawerFooter.Class(PartPublish)
 	clsLast           = NameDrawerFooter.Class(PartLast)
 )
@@ -53,6 +58,7 @@ type drawerFooter struct {
 	onSent   func()            // the site went out: read the settings again
 	last     *dom.SignalString // Settings.LastPublication; "" = never published
 	notifier view.Notifier
+	approves bool // the person may approve what others saved
 }
 
 // WidgetName identifies the footer for widgetstyle.
@@ -64,8 +70,8 @@ func (f *drawerFooter) WidgetKind() widget.Kind { return widget.Region }
 // DrawerFooterStyle names the footer for the build's stylesheet.
 func DrawerFooterStyle() widget.Widget { return &drawerFooter{} }
 
-func newDrawerFooter(caller router.Caller, pending *pendingTracker, onSent func()) *drawerFooter {
-	f := &drawerFooter{caller: caller, pending: pending, onSent: onSent, changes: dom.NewNodes(), count: dom.NewString(""), listed: dom.NewBool(false), running: dom.NewBool(false), last: dom.NewString("")}
+func newDrawerFooter(d view.BrowserDeps, pending *pendingTracker, onSent func()) *drawerFooter {
+	f := &drawerFooter{caller: d.Caller, approves: d.Can != nil && d.Can(model.ResourceOf(&publicsite.PendingChangeModel), model.Update), pending: pending, onSent: onSent, changes: dom.NewNodes(), count: dom.NewString(""), listed: dom.NewBool(false), running: dom.NewBool(false), last: dom.NewString("")}
 	f.Element = *html.Div().Set(NameDrawerFooter.Root().AsAttr()).Child(
 		f.waiting(),
 		html.Button().Set(clsPublish.AsAttr()).Attr("type", "button").
@@ -76,8 +82,27 @@ func newDrawerFooter(caller router.Caller, pending *pendingTracker, onSent func(
 			BindStateFunc(widget.Open, func() bool { return f.last.Get() != "" }).
 			BindTextFunc(func() string { return lang.Translate(textLastPublication).String() + ": " + f.last.Get() }),
 	)
-	pending.onLoad = f.showChanges
+	pending.onLoad = append(pending.onLoad, f.showChanges)
+	f.hearFacts(d.Notices)
 	return f
+}
+
+// hearFacts tells the person, on whatever screen they are, what became of the public fact they just saved.
+func (f *drawerFooter) hearFacts(notices events.Subscriber) {
+	if notices == nil {
+		return
+	}
+	for _, n := range [...]struct {
+		topic string
+		kind  msgtype.Type
+		text  lang.Text
+	}{
+		{publicsite.TopicFactsPublished, msgtype.Success, textFactsPublished},
+		{publicsite.TopicFactsWaiting, msgtype.Info, textFactsWaiting},
+		{publicsite.TopicFactsFailed, msgtype.Warning, textFactsFailed},
+	} {
+		notices.Subscribe(n.topic, func(events.Event) { f.tell(n.kind, lang.Translate(n.text).String()) })
+	}
 }
 
 // UseNotifier lets publishing say how it went.
@@ -116,7 +141,7 @@ func (f *drawerFooter) showChanges(items publicsite.PendingChangeList) {
 	lines := make([]*dom.Element, 0, len(items))
 	for _, item := range items {
 		if item != nil {
-			lines = append(lines, html.Li().Key(item.Id).Set(clsPendingItem.AsAttr()).Text(pendingItemText(item)))
+			lines = append(lines, f.pendingLine(item))
 		}
 	}
 	f.changes.Set(lines)
@@ -126,6 +151,45 @@ func (f *drawerFooter) showChanges(items publicsite.PendingChangeList) {
 		return
 	}
 	f.count.Set(fmt.Sprint(len(lines)))
+}
+
+// pendingLine is one unpublished change. A fact does not wait for «Publish»: the line says what it waits for and, to who
+// may, offers to approve it.
+func (f *drawerFooter) pendingLine(item *publicsite.PendingChange) *dom.Element {
+	line := html.Li().Key(item.Id + "-" + fmt.Sprint(int64(item.ApprovedAt))).Set(clsPendingItem.AsAttr()).
+		Child(html.Span().Text(pendingItemText(item)))
+	switch {
+	case !item.OnSave:
+	case item.ApprovedAt != 0:
+		line.Child(html.Span().Set(clsPendingState.AsAttr()).Text(lang.Translate(textGoesByItself).String()))
+	default:
+		line.Child(html.Span().Set(clsPendingState.AsAttr()).Text(lang.Translate(textWaitsApproval).String()))
+		if f.approves {
+			line.Child(html.Button().Set(clsApprove.AsAttr()).Attr("type", "button").
+				Text(lang.Translate(textApprove).String()).
+				OnClick(func(dom.Event) { f.approve(item.Id) }))
+		}
+	}
+	return line
+}
+
+// approve lets one change out, and only that one: the server publishes it as soon as this is saved.
+func (f *drawerFooter) approve(id string) {
+	f.caller.Call(
+		router.Operation{Module: publicsite.ModelName, Entity: publicsite.PendingChangeModel.Name, Action: model.Update},
+		&crud.UpdateArgs{
+			IDs:    []string{id},
+			Fields: []string{publicsite.PendingChange_.ApprovedAt},
+			Record: &publicsite.PendingChange{ApprovedAt: time.NowNano()},
+		},
+		nil,
+		func(err error) {
+			if err != nil {
+				f.tell(msgtype.Error, lang.Translate(textApprove).String()+": "+err.Error())
+			}
+			f.pending.Refresh()
+		},
+	)
 }
 
 // publish publishes the site now, from this copy of the app: it writes publish_requested_at and the server's Update

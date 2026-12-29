@@ -9,6 +9,7 @@ import (
 	_ "webtyp.com/buildassets"
 	infobarassets "webtyp.com/components/infobar/buildassets"
 	sitenavassets "webtyp.com/components/sitenav/buildassets"
+	landingassets "webtyp.com/layout/landing/buildassets"
 	sitecss "webtyp.com/publicsite/buildassets"
 	"webtyp.com/svg/sprite"
 )
@@ -25,11 +26,11 @@ func Sprite() string {
 	return markup
 }
 
-// Script is the script of the components the public site draws — the mobile menu's toggle — for
+// Script is the script of what the public site draws — the mobile menu's toggle, the window of the notices — for
 // publicsite.Module.WithScript. Read from each component's own RenderJS, so a fix there reaches the site.
 func Script() string {
 	code := ""
-	for _, s := range sitenavassets.RenderJS() {
+	for _, s := range append(sitenavassets.RenderJS(), landingassets.RenderJS()...) {
 		code += s.Content + "\n"
 	}
 	return code

@@ -10,11 +10,12 @@ public part of the data**, never a window into the database.
 - **Without it:** each app writes its own landing page, copies its data into it by hand and forgets to update it.
 - **With it:** modules mark which fields are public ([`PublicKind` / `PublicRole`](https://github.com/webtyp/model/blob/main/public.go)),
   the admin edits sections and settings in the app, and [`PublishNow`](publish.go) uploads the result to a static host;
-  a change in public data publishes again ([`WatchPublicModules`](publish.go)). Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+  opening hours, closed days and notices go out as soon as they are saved ([`WatchPublicModules`](publish.go)), the rest
+  waits for the **Publish** button. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Before You Start
 
-- A `crud` app built with `appkit` (the module mounts three tables: settings, sections, section photos).
+- A `crud` app built with `appkit` (the module has its own tables: settings, sections, notices, their photos and the unpublished changes).
 - To publish: a `SitePublisher`. The one shipped is [`backend.WorkerPublisher`](backend/worker_publisher.go) (a Cloudflare
   Worker with static assets, client `webtyp.com/cloudflareapi`); its token is a secret created by the deploy wizard
   (`goflare.SiteToken`), never written in `.env`.
@@ -39,7 +40,7 @@ site.WithSource(clinicSource{}) // LoadPublicSnapshot() (publicsite.Snapshot, er
 site.MountPublicSite(router)
 ```
 
-3. **Publish to a Worker** and republish when public data changes:
+3. **Publish to a Worker**, and let the facts go out by themselves:
 
 ```go
 site.WithPublisher(backend.WorkerPublisher{
@@ -48,12 +49,12 @@ site.WithPublisher(backend.WorkerPublisher{
 	WorkerName: "clinic-site",
 	Domains:    []string{"example.com", "www.example.com"},
 	CopyName:   "office-server",
-}, siteassets.Stylesheet).WithLog(log)
+}, siteassets.Stylesheet).WithLog(log).WithNotices(d.Events, d.Notices) // tells people what became of what they saved
 site.WatchPublicModules(subscriber, organization.Definition, businesscalendar.Definition)
 ```
 
-4. **Screens:** the browser side lives in [`ui/`](ui/module.go): preview, «Public site» (one record: settings),
-   «Site sections», and at the foot of the drawer the **Publish** button with «Last publication» under it.
+4. **Screens:** the browser side lives in [`ui/`](ui/module.go): the preview and its drawer (sections, notices, settings,
+   search engines), and at the foot of the drawer the **Publish** button with «Last publication» under it.
 
 ## Documentation Map
 

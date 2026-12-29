@@ -13,8 +13,10 @@ const (
 	maxPendingChanges    = 500
 )
 
-// recordPendingChange stores one unpublished change row in public_site_pending_change.
-func (m *Module) recordPendingChange(modName, entityName string, pubKind model.PublicKind, action model.Action, e events.Event) {
+// recordPendingChange stores one unpublished change row in public_site_pending_change. A fact saved by somebody who may
+// publish is approved already, and leaves for the site at once.
+func (m *Module) recordPendingChange(modName string, ent model.Definition, action model.Action, e events.Event) {
+	entityName := ent.Name
 	var rec model.Model
 	var changedBy string
 	if ch, ok := e.Payload.(*crud.Change); ok && ch != nil {
@@ -27,36 +29,55 @@ func (m *Module) recordPendingChange(modName, entityName string, pubKind model.P
 	}
 
 	store := m.StorePendingChange()
-	recordID, recordLabel := recordMeta(rec)
+	recordID, recordLabel := m.recordMeta(rec)
 	row := &PendingChange{
 		Id:          store.NewID(),
 		ModuleName:  modName,
 		EntityName:  entityName,
-		SectionKind: m.sectionKindFor(entityName, pubKind, rec),
+		SectionKind: m.sectionKindFor(entityName, ent.PublicKind, rec),
 		RecordId:    recordID,
 		RecordLabel: recordLabel,
 		ChangeKind:  changeKindFor(action),
 		ChangedBy:   changedBy,
 		ChangedAt:   time.NowNano(),
+		OnSave:      ent.PublicTiming == model.PublishedOnSave,
 	}
-	if err := store.Create(row); err != nil && m.log != nil {
-		m.log(errPendingNotSaved, err)
+	if row.OnSave && mayPublish(changedBy) {
+		row.ApprovedAt, row.ApprovedBy = row.ChangedAt, changedBy
 	}
+	if err := store.Create(row); err != nil {
+		if m.log != nil {
+			m.log(errPendingNotSaved, err)
+		}
+		return
+	}
+	switch {
+	case m.publisher == nil || !row.OnSave:
+	case row.ApprovedAt != 0:
+		m.goOut(changedBy)
+		return // it announces the outcome
+	default:
+		m.tell(changedBy, TopicFactsWaiting)
+	}
+	m.announce()
 }
 
-// clearPendingChanges deletes every pending change row of this tenant after a successful publish.
-func (m *Module) clearPendingChanges() error {
-	store := m.StorePendingChange()
-	var ids []string
-	if err := store.ReadAll(func() model.Model { return &PendingChange{} }, crud.Query{Limit: maxPendingChanges}, func(row model.Model) {
+// pendingChanges reads every pending change of this tenant.
+func (m *Module) pendingChanges() ([]*PendingChange, error) {
+	var rows []*PendingChange
+	err := m.StorePendingChange().ReadAll(func() model.Model { return &PendingChange{} }, crud.Query{Limit: maxPendingChanges}, func(row model.Model) {
 		if p, ok := row.(*PendingChange); ok && p.Id != "" {
-			ids = append(ids, p.Id)
+			rows = append(rows, p)
 		}
-	}); err != nil {
-		return err
-	}
-	for _, id := range ids {
-		if err := store.Delete(&PendingChange{}, id); err != nil {
+	})
+	return rows, err
+}
+
+// clearChanges deletes the pending changes the site went out with.
+func (m *Module) clearChanges(carried []*PendingChange) error {
+	store := m.StorePendingChange()
+	for _, row := range carried {
+		if err := store.Delete(&PendingChange{}, row.Id); err != nil {
 			return err
 		}
 	}
@@ -95,6 +116,8 @@ func (m *Module) sectionKindFor(entityName string, pubKind model.PublicKind, rec
 			return sec.Kind
 		}
 		return SectionCustom
+	case NoticeModel.Name, NoticeImageModel.Name:
+		return SectionNotices
 	case ImageModel.Name:
 		if img, ok := rec.(*Image); ok && img.SectionId != "" {
 			var sec Section
@@ -121,10 +144,18 @@ func (m *Module) sectionKindFor(entityName string, pubKind model.PublicKind, rec
 	}
 }
 
-// recordMeta extracts the primary key and human-readable label of rec using its declared schema (no reflect, no map).
-func recordMeta(rec model.Model) (id, label string) {
+// recordMeta is the record a change belongs to and what to call it. The photo of a notice belongs to the notice. A dated
+// fact is called by its day: many closed days have no name, and the day is what tells one from another.
+func (m *Module) recordMeta(rec model.Model) (id, label string) {
 	if rec == nil || rec.IsNil() {
 		return "", ""
+	}
+	if img, ok := rec.(*NoticeImage); ok {
+		var notice Notice
+		if err := m.StoreNotice().ReadOne(&notice, img.NoticeId); err != nil {
+			return img.NoticeId, ""
+		}
+		return img.NoticeId, notice.Title
 	}
 	fields := rec.Schema()
 	ptrs := rec.Pointers()
@@ -132,25 +163,28 @@ func recordMeta(rec model.Model) (id, label string) {
 	if len(ptrs) < n {
 		n = len(ptrs)
 	}
-	var fallbackTitle string
+	var title, day string
 	for i := 0; i < n; i++ {
+		f := fields[i]
+		if f.PublicRole == model.PublicDate {
+			day = ShortDay(readPublicDate(ptrs[i]))
+		}
 		s, ok := ptrs[i].(*string)
 		if !ok || *s == "" {
 			continue
 		}
-		f := fields[i]
 		if id == "" && f.DB != nil && f.DB.PK {
 			id = *s
 		}
 		if label == "" && f.Item == model.ItemLabel {
 			label = *s
 		}
-		if fallbackTitle == "" && f.PublicRole == model.PublicTitle {
-			fallbackTitle = *s
+		if title == "" && f.PublicRole == model.PublicTitle {
+			title = *s
 		}
 	}
 	if label == "" {
-		label = fallbackTitle
+		label = title
 	}
-	return id, label
+	return id, model.JoinItem(day, label)
 }

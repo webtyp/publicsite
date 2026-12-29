@@ -3,6 +3,7 @@ package seed
 import (
 	"webtyp.com/crud"
 	"webtyp.com/ddl"
+	"webtyp.com/events"
 	"webtyp.com/events/inprocess"
 	"webtyp.com/model"
 	"webtyp.com/orm"
@@ -23,6 +24,11 @@ func (demoPublisher) Publish(_ []publicsite.Artifact, _ string) (publicsite.Publ
 	return publicsite.Publication{Destination: "https://centrosur.example", PublishedFrom: "demo"}, nil
 }
 
+// demoNotices plays the server's notices to one person: the demo has only one.
+type demoNotices struct{ broker *inprocess.Broker }
+
+func (n demoNotices) Notify(_, topic string) { n.broker.Publish(events.Event{Topic: topic}) }
+
 // Demo creates a runnable standalone demo of webtyp/publicsite over an in-memory database.
 func Demo() (view.Demo, error) {
 	db := orm.New(mem.New())
@@ -34,16 +40,21 @@ func Demo() (view.Demo, error) {
 	if err != nil {
 		return view.Demo{}, err
 	}
-	mod.WithPublisher(demoPublisher{}, nil)
+	broker := &inprocess.Broker{}
+	mod.WithPublisher(demoPublisher{}, nil).WithNotices(broker, demoNotices{broker})
 	if err := Load(mod); err != nil {
 		return view.Demo{}, err
 	}
 	if err := publishOnce(mod); err != nil {
 		return view.Demo{}, err
 	}
-	broker := &inprocess.Broker{}
 	mod.WatchPublicModules(broker) // after the seed: what the person changes is what counts as unpublished
+	// The server's word reaches the page as in the app: an entity that changed, with no data.
+	broker.Subscribe(crud.Topic(publicsite.ModelName, publicsite.PendingChangeModel.Name, model.Update), func(events.Event) {
+		broker.Publish(events.Event{Topic: crud.EntityChangedTopic(publicsite.PendingChangeModel.Name)})
+	})
 	now := time.NowNano()
+	waiting := demoClosures(time.MachineZone().Date(time.NowUnix()))[1]
 	store := mod.StorePendingChange()
 	for _, ch := range []*publicsite.PendingChange{
 		{
@@ -68,6 +79,18 @@ func Demo() (view.Demo, error) {
 			ChangedBy:   demoUser,
 			ChangedAt:   now,
 		},
+		{ // saved by somebody who may not publish
+			Id:          store.NewID(),
+			ModuleName:  "business_calendar",
+			EntityName:  "closure",
+			SectionKind: publicsite.SectionHours,
+			RecordId:    waiting.ID,
+			RecordLabel: model.JoinItem(publicsite.ShortDay(waiting.Date), waiting.Name),
+			ChangeKind:  publicsite.ChangeAdded,
+			ChangedBy:   "demo-doctor",
+			ChangedAt:   now,
+			OnSave:      true,
+		},
 	} {
 		if err := store.Create(ch); err != nil {
 			return view.Demo{}, err
@@ -81,6 +104,7 @@ func Demo() (view.Demo, error) {
 		Events:     broker,
 		Migrations: []ddl.Step{{Name: publicsite.ModelName, Run: migrate.Migrate}},
 		Screens: func(d view.BrowserDeps) []view.Screen {
+			d.Notices = broker
 			return ui.ScreensWithPreview(d, DemoSnapshot)
 		},
 	}, nil

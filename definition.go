@@ -23,6 +23,7 @@ const (
 	SectionCustom   = "custom"   // free text block
 	SectionSettings = "settings" // site-wide settings or organization profile
 	SectionArticles = "articles" // news or editorial posts
+	SectionNotices  = "notices"  // the window the site opens with
 )
 
 // Change kinds stored in PendingChange.ChangeKind.
@@ -63,6 +64,13 @@ var otherNames = model.Permitted{Letters: true, Numbers: true, Spaces: true, Til
 var searchText = model.Permitted{Letters: true, Numbers: true, Tilde: true, Spaces: true, BreakLine: true,
 	Extra:   []rune{'.', ',', '-', '_', ':', ';', '(', ')', '$', '#', '!', '?', '¡', '¿', '"', '\'', '/', '&', '%', '+', '°', '«', '»', '–', '—', '·', '@'},
 	Maximum: 2000}
+
+// noticeTitle and noticeText admit the words of a notice. A line break in the message is drawn as one.
+var noticeTitle = model.Permitted{Letters: true, Numbers: true, Tilde: true, Spaces: true,
+	Extra: []rune{'.', ',', '-', ':', ';', '(', ')', '!', '?', '¡', '¿', '"', '\'', '/', '&', '%', '+', '°', '«', '»'}, Minimum: 2, Maximum: 100}
+
+var noticeText = model.Permitted{Letters: true, Numbers: true, Tilde: true, Spaces: true, BreakLine: true,
+	Extra: []rune{'.', ',', '-', '_', ':', ';', '(', ')', '!', '?', '¡', '¿', '"', '\'', '/', '&', '%', '+', '°', '«', '»', '–', '—', '@', '#', '$'}, Maximum: 600}
 
 // webAddress admits a complete web address; one that does not start with https:// is never written on the site.
 var webAddress = model.Permitted{Letters: true, Numbers: true,
@@ -156,26 +164,90 @@ var ImageModel = model.Definition{
 	},
 }
 
-// PendingChangeModel records each unpublished change in a public table (settings, sections, photos, or any module
-// entity declaring PublicKind). Rows are written by WatchPublicModules and cleared when Publish succeeds.
-var PendingChangeModel = model.Definition{
-	Name:    "public_site_pending_change",
+// NoticeModel is something the place wants its visitors to know before anything else: a campaign, a change of address.
+// The site shows it in the window it opens with, from show_from to show_until. The closed days need none: they come
+// from the calendar (PublicHoliday). It goes out as soon as it is saved, like every fact.
+var NoticeModel = model.Definition{
+	Name:    "public_site_notice",
 	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
-	Allow:   model.Read,
+	Allow:   model.Create | model.Read | model.Update | model.Delete,
 	Rules: model.Rules{
-		Read: model.HaveNoBusinessRule,
+		Create: model.AddMyBusinessRule,
+		Read:   model.HaveNoBusinessRule,
+		Update: model.AddMyBusinessRule,
+		Delete: model.AddMyBusinessRule,
 	},
 	Fields: model.Fields{
 		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
 		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
-		{Name: "module_name", Type: model.Text(), NotNull: true},
-		{Name: "entity_name", Type: model.Text(), NotNull: true},
-		{Name: "section_kind", Type: model.Text(), OmitEmpty: true},
-		{Name: "record_id", Type: model.Text(), OmitEmpty: true},
-		{Name: "record_label", Type: model.Text(), OmitEmpty: true, Item: model.ItemLabel},
-		{Name: "change_kind", Type: model.Text(), NotNull: true, Item: model.ItemBadge},
-		{Name: "changed_by", Type: model.Text(), OmitEmpty: true},
-		{Name: "changed_at", Type: model.NanoTime(), NotNull: true},
+		{Name: "title", Type: input.Text(), Label: "Title", NotNull: true, Item: model.ItemLabel, Permitted: noticeTitle},
+		{Name: "message", Type: input.Textarea(), Label: "Message", OmitEmpty: true, Permitted: noticeText},
+		{Name: "show_from", Type: input.Date(), Label: "Shown from", NotNull: true},
+		{Name: "show_until", Type: input.Date(), Label: "Shown until", Help: "The last day visitors see it. The next day it leaves the site by itself.", NotNull: true},
+		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
+	},
+}
+
+// NoticeImageModel is the photo of a notice, dropped on the notice's own form; the site shows the first one.
+var NoticeImageModel = model.Definition{
+	Name:    "public_site_notice_image",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:   model.Create | model.Read | model.Delete,
+	Rules: model.Rules{
+		Create: model.HaveNoBusinessRule,
+		Read:   model.AddMyBusinessRule,
+		Delete: model.HaveNoBusinessRule,
+	},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
+		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "notice_id", Type: model.Text(), Ref: &NoticeModel, DB: &model.FieldDB{RefColumn: "id"}, NotNull: true, ShownInParentForm: true},
+		{Name: "file", Type: input.ImageFile(4 << 20), Label: "Photo (optional)", Help: "PNG, JPEG or WebP up to 4 MB. It takes the top of the notice.", Item: model.ItemLabel},
+		{Name: "file_type", Type: model.Text(), ServerOnly: true},
+		{Name: "created_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
+	},
+}
+
+// PublishedSiteModel is what the site last went out with, one row per tenant: a fact that changes later is put on top of
+// it, so the texts and photos nobody has published yet stay where they are (publishFacts). It is the module's own
+// memory: no operation reads or writes it.
+var PublishedSiteModel = model.Definition{
+	Name:    "public_site_published",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}},
+		{Name: "tenant_id", Type: model.Text()},
+		{Name: "content", Type: model.Text()}, // storedSite as JSON
+		{Name: "published_at", Type: model.NanoTime()},
+	},
+}
+
+// PendingChangeModel records each change in a public table (settings, sections, photos, notices, or any module entity
+// declaring PublicKind) until the site goes out with it. WatchPublicModules writes the rows. A fact (on_save: its entity
+// declares PublishedOnSave) goes out by itself once approved: at once when whoever saved it may publish, else when
+// somebody who may writes approved_at. Any other change waits for Publish.
+var PendingChangeModel = model.Definition{
+	Name:    "public_site_pending_change",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:   model.Read | model.Update,
+	Rules: model.Rules{
+		Read:   model.HaveNoBusinessRule,
+		Update: model.AddMyBusinessRule,
+	},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
+		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "module_name", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "entity_name", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "section_kind", Type: model.Text(), OmitEmpty: true, ServerOnly: true},
+		{Name: "record_id", Type: model.Text(), OmitEmpty: true, ServerOnly: true},
+		{Name: "record_label", Type: model.Text(), OmitEmpty: true, Item: model.ItemLabel, ServerOnly: true},
+		{Name: "change_kind", Type: model.Text(), NotNull: true, Item: model.ItemBadge, ServerOnly: true},
+		{Name: "changed_by", Type: model.Text(), OmitEmpty: true, ServerOnly: true},
+		{Name: "changed_at", Type: model.NanoTime(), NotNull: true, ServerOnly: true},
+		{Name: "on_save", Type: model.Bool(), ServerOnly: true},
+		{Name: "approved_at", Type: model.NanoTime(), OmitEmpty: true},
+		{Name: "approved_by", Type: model.Text(), OmitEmpty: true, ServerOnly: true},
 	},
 }
 
@@ -184,7 +256,7 @@ var PendingChangeModel = model.Definition{
 //	appkit.App{Modules: []model.ModuleDefinition{publicsite.Definition /* , … */}}
 var Definition = model.ModuleDefinition{
 	Name:     "publicsite",
-	Entities: []model.Definition{SettingsModel, SectionModel, ImageModel, PendingChangeModel},
+	Entities: []model.Definition{SettingsModel, SectionModel, ImageModel, NoticeModel, NoticeImageModel, PendingChangeModel},
 }
 
 // Domain errors.
@@ -196,6 +268,10 @@ const (
 	ErrNotPublished       model.Invalid  = "publicsite: turn on Published before publishing the site"
 	ErrInvalidSectionKind model.Invalid  = "publicsite: unsupported section type"
 	ErrSectionHasImages   model.Conflict = "publicsite: delete the photos of this section before deleting it"
+	ErrNoticeHasImages    model.Conflict = "publicsite: delete the photo of this notice before deleting it"
+	ErrNoticeEndsFirst    model.Invalid  = "publicsite: the last day of a notice cannot be before the first"
+	ErrNotAnApproval      model.Invalid  = "publicsite: an unpublished change can only be approved"
+	ErrGoesWithPublish    model.Conflict = "publicsite: this change goes out with Publish, together with the others"
 	// ErrSiteOwnedByAnotherCopy is what a SitePublisher returns when another copy of the app publishes the
 	// destination: only one copy publishes a site, so a copy with demonstration data never replaces the real one.
 	ErrSiteOwnedByAnotherCopy model.Conflict = "publicsite: another copy of the app publishes this site; take it over before publishing from here"

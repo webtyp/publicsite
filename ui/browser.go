@@ -34,19 +34,25 @@ func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot,
 	settings, sections, photos := settingsView(d.Caller), sectionsView(d.Caller, templates...), photosView(d.Caller)
 	drawerOpen := dom.NewBool(false)
 	pv := NewPreviewView(d.Caller, photos.(view.FileReader), baseSnap)
+	noticePhotos := noticePhotosView(d.Caller)
+	pv.noticePhotos = noticePhotos.(view.FileReader)
+	pending := newPendingTracker(d.Caller)
+	notices := noticesView(d.Caller, pv.today, pending.waits)
+	closed := newClosedDays(pv.showNotice, pending.waits)
+	pv.closed = closed
 	pv.attachDrawer(drawerOpen)
 	pv.attachTemplates(templates)
-	pending := wirePending(d, settings, sections, photos)
+	wirePending(d, pending, pv, closed, notices, settings, sections, photos, noticePhotos)
 	pv.attachPending(pending)
-	footer := newDrawerFooter(d.Caller, pending, pv.Activate)
+	footer := newDrawerFooter(d, pending, pv.Activate)
 	pv.attachFooter(footer)
 	note := newSectionNote()
 	pv.attachNote(note)
 	search := NewSearchPanel(settings)
 	pv.attachSearch(search)
-	settings.OnChange(pv.Activate)
-	sections.OnChange(pv.Activate)
-	photos.OnChange(pv.Activate)
+	for _, p := range []view.Presenter{settings, sections, photos, notices, noticePhotos} {
+		p.OnChange(pv.Activate)
+	}
 
 	return []view.Screen{
 		{
@@ -63,6 +69,7 @@ func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot,
 				MainNote:  note,
 				Open:      drawerOpen,
 				Companions: []view.FloatingCompanion{
+					{Label: NoticesLabel, Presenter: notices, Add: textAddNotice, Note: closed, OnChosen: pv.showNotice},
 					{Label: SettingsLabel, Presenter: settings},
 					{Label: SearchLabel, Card: search},
 				},
@@ -74,18 +81,33 @@ func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot,
 	}
 }
 
-func wirePending(d view.BrowserDeps, settings, sections, photos view.Presenter) *pendingTracker {
-	tracker := newPendingTracker(d.Caller)
-	settings.OnChange(tracker.Refresh)
-	sections.OnChange(tracker.Refresh)
-	photos.OnChange(tracker.Refresh)
+// wirePending reads the unpublished changes again whenever one may have come or gone: a record of the editor's own
+// changed, or the server says so.
+func wirePending(d view.BrowserDeps, tracker *pendingTracker, pv *PreviewView, closed *closedDays, notices view.Presenter, own ...view.Presenter) {
+	waiting := ""
+	tracker.onLoad = append(tracker.onLoad, func(publicsite.PendingChangeList) {
+		closed.draw()
+		now := ""
+		for _, it := range notices.Items() {
+			if tracker.waits(it.ID) {
+				now += it.ID + " "
+			}
+		}
+		if now != waiting { // the list says which notices wait for approval
+			waiting = now
+			notices.Reload(nil)
+		}
+	})
+	for _, p := range append(own, notices) {
+		p.OnChange(tracker.Refresh)
+	}
 	if d.Notices != nil {
 		d.Notices.Subscribe(crud.EntityChangedTopic(publicsite.PendingChangeModel.Name), func(events.Event) {
 			tracker.Refresh()
+			pv.reload() // a fact another screen saved: the closed days and «Last publication» changed
 		})
 	}
 	tracker.Refresh()
-	return tracker
 }
 
 func settingsView(caller router.Caller) view.Presenter {

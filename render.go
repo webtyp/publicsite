@@ -31,6 +31,22 @@ type SectionEditor struct {
 	Drawn  func(Section, *landing.Section)
 }
 
+// RenderNoticePreview draws the notice id (NoticeItem.ID, ClosedDay.NoticeID) as the site's window shows it, for the
+// editor; nil when snap has none.
+func RenderNoticePreview(snap Snapshot, id string) *dom.Element {
+	for _, n := range snap.Notices {
+		if n.ID == id {
+			return emptyBoard().Preview(ownNotice(n))
+		}
+	}
+	for _, d := range snap.ClosedDays() {
+		if d.NoticeID() == id {
+			return emptyBoard().Preview(closedNotice(d, ""))
+		}
+	}
+	return nil
+}
+
 // RenderLandingForEditing builds the same landing Page as RenderLanding for its editor.
 func RenderLandingForEditing(snap Snapshot, editor SectionEditor) *landing.Page {
 	return renderLanding(snap, &editor)
@@ -82,7 +98,7 @@ func renderLanding(snap Snapshot, editor *SectionEditor) *landing.Page {
 		if !draft {
 			menu = append(menu, landing.Link{Label: label, Href: "#" + anchors[i]})
 		}
-		sectionEl := sectionFor(sec, snap, contact, brandName, heroAction(shown, anchors, i)).At(anchors[i])
+		sectionEl := sectionFor(sec, snap, contact, brandName, heroAction(shown, anchors, i), editor != nil).At(anchors[i])
 		if editor != nil {
 			edited := sec
 			sectionEl.OnEdit(editor.Label(edited),
@@ -104,7 +120,13 @@ func renderLanding(snap Snapshot, editor *SectionEditor) *landing.Page {
 	sections = append(sections, body...)
 	sections = append(sections, landing.FooterContact(contact, menu...))
 
-	page := landing.New(brand, sections...)
+	hoursHref := ""
+	for i, sec := range shown {
+		if sec.Kind == SectionHours && hoursHref == "" {
+			hoursHref = "#" + anchors[i]
+		}
+	}
+	page := landing.New(brand, sections...).WithNotices(noticeBoard(snap, hoursHref, editor != nil))
 	desc := searchDescription(snap.Settings, shown)
 	return page.WithSEO(html.DocumentOptions{
 		Lang:               "es",
@@ -171,7 +193,7 @@ func heroAction(shown []Section, anchors []string, i int) []landing.Link {
 }
 
 // sectionFor draws sec with the landing template of its kind.
-func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName string, ctas []landing.Link) *landing.Section {
+func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName string, ctas []landing.Link, forEditor bool) *landing.Section {
 	if tmpl := templateFor(snap.Templates, sec.Kind); tmpl != nil {
 		return tmpl.DrawSection(sec, snap)
 	}
@@ -208,6 +230,7 @@ func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName s
 		for _, h := range snap.Hours {
 			schedules = append(schedules, landing.Schedule{Days: h.Days, Hours: h.Hours})
 		}
+		schedules = append(schedules, closedRows(snap, forEditor)...)
 		return landing.HoursLed(sec.Title, sec.Subtitle, contact, schedules...)
 	default: // SectionCustom: the rules accept no other kind
 		return landing.SplitLed(sec.Title, sec.Subtitle, "", blocks...)
@@ -336,6 +359,16 @@ func LLMsTxt(snap Snapshot) string {
 		b.Write("## Horarios\n")
 		for _, h := range snap.Hours {
 			b.Write("- " + h.Days + ": " + h.Hours + "\n")
+		}
+	}
+	if days := snap.ClosedDays(); len(days) > 0 {
+		b.Write("\n" + closedDays)
+		for _, d := range days {
+			b.Write("- " + ShortDay(d.Date) + " (" + d.Name() + ")")
+			if d.Reason != "" {
+				b.Write(": " + d.Reason)
+			}
+			b.Write("\n")
 		}
 	}
 	return b.String()

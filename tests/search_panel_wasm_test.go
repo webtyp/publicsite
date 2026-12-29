@@ -28,7 +28,8 @@ func openSearchPanel(t *testing.T) (*publicsite.Module, *ui.SearchPanel) {
 	}
 	screens := ui.ScreensWithPreview(view.BrowserDeps{Caller: view.NewRecords().Caller(crud.LoopbackActingAs(nil, "u1", m))}, seed.DemoSnapshot)
 	stage := screens[0].FloatingOver
-	settings, search := stage.Companions[0].Presenter, stage.Companions[1].Card.(*ui.SearchPanel)
+	settings := companion(t, stage, ui.SettingsLabel)
+	search := stage.Companions[len(stage.Companions)-1].Card.(*ui.SearchPanel)
 	settings.Reload(nil)
 	stage.Stage.(*ui.PreviewView).Activate()
 

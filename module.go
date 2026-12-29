@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"webtyp.com/crud"
+	"webtyp.com/events"
 	"webtyp.com/model"
 	"webtyp.com/orm"
 )
@@ -26,6 +27,13 @@ type Module struct {
 	lastPublication Publication
 	lastPublishErr  error
 	log             func(...any)
+
+	// Facts on their way out (goOut): one goroutine at a time, and what arrived while it was sending.
+	sending    bool
+	sendAgain  bool
+	waitingFor []string // who saved or approved them: they are told how it went
+	announcer  events.Publisher
+	people     Notifier
 }
 
 // New validates dependencies and creates the publicsite module.
@@ -66,5 +74,20 @@ func (m *Module) StoreSection() crud.Store {
 
 // StorePendingChange returns the tenant-scoped store of public_site_pending_change.
 func (m *Module) StorePendingChange() crud.Store {
+	return orm.TenantStore(m.db, m.tenantID, m.ids)
+}
+
+// StoreNotice returns the tenant-scoped store of public_site_notice.
+func (m *Module) StoreNotice() crud.Store {
+	return orm.TenantStore(m.db, m.tenantID, m.ids)
+}
+
+// StoreNoticeImage returns the tenant-scoped store of public_site_notice_image.
+func (m *Module) StoreNoticeImage() crud.Store {
+	return orm.TenantStore(m.db, m.tenantID, m.ids)
+}
+
+// storePublished returns the tenant-scoped store of public_site_published.
+func (m *Module) storePublished() crud.Store {
 	return orm.TenantStore(m.db, m.tenantID, m.ids)
 }

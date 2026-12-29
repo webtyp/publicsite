@@ -20,7 +20,7 @@ type pendingTracker struct {
 	visible *dom.SignalBool
 	badge   *countbadge.CountBadge
 	items   publicsite.PendingChangeList
-	onLoad  func(publicsite.PendingChangeList)
+	onLoad  []func(publicsite.PendingChangeList)
 }
 
 func newPendingTracker(caller router.Caller) *pendingTracker {
@@ -48,6 +48,11 @@ func (t *pendingTracker) Items() publicsite.PendingChangeList {
 	return t.items
 }
 
+// waits reports whether a public fact is saved but nobody who may publish has approved it: visitors do not see it.
+func (t *pendingTracker) waits(recordID string) bool {
+	return t != nil && publicsite.FactWaits(t.items, recordID)
+}
+
 func (t *pendingTracker) Refresh() {
 	if t == nil || t.caller == nil {
 		return
@@ -70,8 +75,8 @@ func (t *pendingTracker) Refresh() {
 				t.count.Set("")
 				t.visible.Set(false)
 			}
-			if t.onLoad != nil {
-				t.onLoad(list)
+			for _, fn := range t.onLoad {
+				fn(list)
 			}
 		},
 	)

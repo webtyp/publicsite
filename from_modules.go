@@ -6,6 +6,7 @@ import (
 	"webtyp.com/crud"
 	"webtyp.com/fmt"
 	"webtyp.com/model"
+	"webtyp.com/time"
 )
 
 const maxPublicRowsPerEntity = 200
@@ -133,17 +134,19 @@ func (s ModulesSource) projectRow(snap *Snapshot, def model.Definition, row mode
 		}
 	}
 
+	onSave := def.PublicTiming == model.PublishedOnSave
 	switch def.PublicKind {
 	case model.PublicOrganization:
+		snap.Brand.ID, snap.Brand.OnSave = keyOf(fields[:n], ptrs[:n]), onSave
 		projectOrganization(&snap.Brand, fields[:n], ptrs[:n])
 	case model.PublicService:
 		s.projectService(snap, fields[:n], ptrs[:n])
 	case model.PublicPerson:
 		projectPerson(snap, fields[:n], ptrs[:n])
 	case model.PublicHours:
-		projectHours(snap, fields[:n], ptrs[:n])
+		projectHours(snap, onSave, fields[:n], ptrs[:n])
 	case model.PublicHoliday:
-		projectHoliday(snap, fields[:n], ptrs[:n])
+		projectHoliday(snap, onSave, fields[:n], ptrs[:n])
 	case model.PublicArticle:
 		projectArticle(snap, fields[:n], ptrs[:n])
 	}
@@ -235,7 +238,7 @@ func projectPerson(snap *Snapshot, fields []model.Field, ptrs []any) {
 	snap.Team = append(snap.Team, p)
 }
 
-func projectHours(snap *Snapshot, fields []model.Field, ptrs []any) {
+func projectHours(snap *Snapshot, onSave bool, fields []model.Field, ptrs []any) {
 	var day string
 	weekday := 0
 	var parts []string
@@ -260,24 +263,24 @@ func projectHours(snap *Snapshot, fields []model.Field, ptrs []any) {
 		return
 	}
 	hours := strings.Join(parts, " – ")
-	item := HoursItem{Days: day, Hours: hours}
+	item := HoursItem{ID: keyOf(fields, ptrs), OnSave: onSave, Days: day, Hours: hours}
 	if len(parts) == 2 {
 		item.Weekday, item.Opens, item.Closes = weekday, parts[0], parts[1]
 	}
 	snap.Hours = append(snap.Hours, item)
 }
 
-func projectHoliday(snap *Snapshot, fields []model.Field, ptrs []any) {
-	var item HolidayItem
+func projectHoliday(snap *Snapshot, onSave bool, fields []model.Field, ptrs []any) {
+	item := HolidayItem{ID: keyOf(fields, ptrs), OnSave: onSave}
 	for i, f := range fields {
 		switch f.PublicRole {
 		case model.PublicTitle:
 			item.Name = readPublicString(ptrs[i])
 		case model.PublicDate:
-			item.Date = readPublicString(ptrs[i])
+			item.Date = readPublicDate(ptrs[i])
 		}
 	}
-	if item.Name != "" {
+	if item.Date != "" {
 		snap.Holidays = append(snap.Holidays, item)
 	}
 }
@@ -308,6 +311,27 @@ func projectArticle(snap *Snapshot, fields []model.Field, ptrs []any) {
 	if item.Title != "" {
 		snap.Articles = append(snap.Articles, item)
 	}
+}
+
+// keyOf is the primary key of a row.
+func keyOf(fields []model.Field, ptrs []any) string {
+	for i, f := range fields {
+		if f.DB != nil && f.DB.PK {
+			return readPublicString(ptrs[i])
+		}
+	}
+	return ""
+}
+
+// readPublicDate reads a day as "2026-12-30": a text already is, a number is its midnight in UTC, in seconds.
+func readPublicDate(ptr any) string {
+	if seconds, ok := readPublicInt(ptr); ok {
+		if seconds == 0 {
+			return ""
+		}
+		return isoDay(time.Unix(seconds))
+	}
+	return readPublicString(ptr)
 }
 
 func readPublicInt(ptr any) (int64, bool) {

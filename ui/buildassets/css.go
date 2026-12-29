@@ -50,7 +50,17 @@ func RenderCSS() *css.Stylesheet {
 			widgetstyle.RevealedBy(widget.Open),
 		).
 		Part(ui.PartPendingItem,
+			widgetstyle.Stack(widgetstyle.Space1),
 			widgetstyle.FontSize(widgetstyle.TextSm),
+			widgetstyle.KeepSize(),
+		).
+		Part(ui.PartPendingState,
+			widgetstyle.FontSize(widgetstyle.TextXs),
+			widgetstyle.Glyph(widgetstyle.Subtle),
+		).
+		Part(ui.PartApprove,
+			widgetstyle.Button(widgetstyle.Secondary),
+			widgetstyle.Round(widgetstyle.RadiusFull),
 		).
 		Part(ui.PartPublish,
 			widgetstyle.Button(widgetstyle.Accent),
@@ -191,7 +201,43 @@ func RenderCSS() *css.Stylesheet {
 			widgetstyle.Glyph(widgetstyle.Primary),
 		).
 		Stylesheet()
+	closed := widgetstyle.For(ui.ClosedDaysStyle()).
+		Root(
+			widgetstyle.Stack(widgetstyle.Space1),
+			widgetstyle.PadEdge(widgetstyle.EdgeBottom, widgetstyle.Space3),
+			widgetstyle.RevealedBy(widget.Open),
+			widgetstyle.KeepSize(),
+		).
+		Part(ui.PartClosedTitle,
+			widgetstyle.FontSize(widgetstyle.TextSm),
+			widgetstyle.FontWeight(widgetstyle.WeightMedium),
+		).
+		Part(ui.PartClosedNote,
+			widgetstyle.FontSize(widgetstyle.TextSm),
+			widgetstyle.Glyph(widgetstyle.Subtle),
+		).
+		Part(ui.PartClosedList,
+			widgetstyle.Stack(widgetstyle.Space2),
+			widgetstyle.PadEdge(widgetstyle.EdgeTop, widgetstyle.Space2),
+		).
+		Part(ui.PartClosedDay,
+			widgetstyle.Stack(widgetstyle.Space1),
+			widgetstyle.TextStart(),
+			widgetstyle.As(widgetstyle.Page),
+			widgetstyle.Interactive(widgetstyle.Page),
+			widgetstyle.Pad(widgetstyle.Space3),
+			widgetstyle.Round(widgetstyle.RadiusMd),
+			widgetstyle.KeepSize(),
+		).
+		Part(ui.PartClosedName,
+			widgetstyle.FontWeight(widgetstyle.WeightBold),
+		).
+		When(widget.Current, ui.PartClosedDay,
+			widgetstyle.As(widgetstyle.AccentOutline),
+		).
+		Stylesheet()
 	return css.NewStylesheet(
+		closed,
 		preview,
 		css.ThemeWithin(ui.NamePreview.Root(), css.DefaultLight(),
 			css.SetGradient(css.ColorPrimary, "135deg", css.ColorPrimary, css.ColorAccent)),

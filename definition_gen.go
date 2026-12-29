@@ -404,6 +404,282 @@ func (m *Image) SchemaExt() []model.FieldExt {
 	}
 }
 
+type Notice struct {
+	Id        string
+	TenantId  string
+	Title     string
+	Message   string
+	ShowFrom  string
+	ShowUntil string
+	UpdatedAt time.Nano
+}
+
+func (m *Notice) ModelName() string { return "public_site_notice" }
+
+func (m *Notice) Schema() []model.Field { return NoticeModel.Fields }
+
+func (m *Notice) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.Title, &m.Message, &m.ShowFrom, &m.ShowUntil, (*int64)(&m.UpdatedAt)}
+}
+
+func (m *Notice) IsNil() bool { return m == nil }
+
+func (m *Notice) EncodeFields(w model.FieldWriter) {
+	if m.Id != "" {
+		w.String("id", m.Id)
+	}
+	w.String("tenant_id", m.TenantId)
+	w.String("title", m.Title)
+	if m.Message != "" {
+		w.String("message", m.Message)
+	}
+	w.String("show_from", m.ShowFrom)
+	w.String("show_until", m.ShowUntil)
+	if m.UpdatedAt != 0 {
+		w.Int("updated_at", int64(m.UpdatedAt))
+	}
+}
+
+func (m *Notice) DecodeFields(r model.FieldReader) {
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("title"); ok {
+		m.Title = v
+	}
+	if v, ok := r.String("message"); ok {
+		m.Message = v
+	}
+	if v, ok := r.String("show_from"); ok {
+		m.ShowFrom = v
+	}
+	if v, ok := r.String("show_until"); ok {
+		m.ShowUntil = v
+	}
+	if v, ok := r.Int("updated_at"); ok {
+		m.UpdatedAt = time.Nano(v)
+	}
+}
+
+type NoticeList []*Notice
+
+func (s *NoticeList) Len() int                         { return len(*s) }
+func (s *NoticeList) At(i int) model.Fielder           { return (*s)[i] }
+func (s *NoticeList) Append() model.Fielder            { v := &Notice{}; *s = append(*s, v); return v }
+func (s *NoticeList) IsNil() bool                      { return s == nil }
+func (s *NoticeList) EncodeFields(_ model.FieldWriter) {}
+func (s *NoticeList) DecodeFields(_ model.FieldReader) {}
+
+func (m *Notice) Validate(action byte) error {
+	return model.ValidateFields(action, m)
+}
+
+func (*Notice) Allow() model.Action     { return NoticeModel.Allow }
+func (*NoticeList) Allow() model.Action { return NoticeModel.Allow }
+
+func (m *Notice) Item() model.Item {
+	return model.Item{ID: m.Id, Label: m.Title}
+}
+
+func (*Notice) Children() []model.Child {
+	return []model.Child{
+		{Definition: &NoticeImageModel, ParentField: "notice_id", NewList: func() model.TableSlice { return &NoticeImageList{} }},
+	}
+}
+
+func (*Notice) Indexes() []model.Index { return NoticeModel.Indexes }
+
+var Notice_ = struct {
+	Id        string
+	TenantId  string
+	Title     string
+	Message   string
+	ShowFrom  string
+	ShowUntil string
+	UpdatedAt string
+}{
+	Id:        "id",
+	TenantId:  "tenant_id",
+	Title:     "title",
+	Message:   "message",
+	ShowFrom:  "show_from",
+	ShowUntil: "show_until",
+	UpdatedAt: "updated_at",
+}
+
+type NoticeImage struct {
+	Id        string
+	TenantId  string
+	NoticeId  string
+	File      string
+	FileType  string
+	CreatedAt time.Nano
+}
+
+func (m *NoticeImage) ModelName() string { return "public_site_notice_image" }
+
+func (m *NoticeImage) Schema() []model.Field { return NoticeImageModel.Fields }
+
+func (m *NoticeImage) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.NoticeId, &m.File, &m.FileType, (*int64)(&m.CreatedAt)}
+}
+
+func (m *NoticeImage) IsNil() bool { return m == nil }
+
+func (m *NoticeImage) EncodeFields(w model.FieldWriter) {
+	if m.Id != "" {
+		w.String("id", m.Id)
+	}
+	w.String("tenant_id", m.TenantId)
+	w.String("notice_id", m.NoticeId)
+	w.String("file", m.File)
+	w.String("file_type", m.FileType)
+	if m.CreatedAt != 0 {
+		w.Int("created_at", int64(m.CreatedAt))
+	}
+}
+
+func (m *NoticeImage) DecodeFields(r model.FieldReader) {
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("notice_id"); ok {
+		m.NoticeId = v
+	}
+	if v, ok := r.String("file"); ok {
+		m.File = v
+	}
+	if v, ok := r.String("file_type"); ok {
+		m.FileType = v
+	}
+	if v, ok := r.Int("created_at"); ok {
+		m.CreatedAt = time.Nano(v)
+	}
+}
+
+type NoticeImageList []*NoticeImage
+
+func (s *NoticeImageList) Len() int                         { return len(*s) }
+func (s *NoticeImageList) At(i int) model.Fielder           { return (*s)[i] }
+func (s *NoticeImageList) Append() model.Fielder            { v := &NoticeImage{}; *s = append(*s, v); return v }
+func (s *NoticeImageList) IsNil() bool                      { return s == nil }
+func (s *NoticeImageList) EncodeFields(_ model.FieldWriter) {}
+func (s *NoticeImageList) DecodeFields(_ model.FieldReader) {}
+
+func (m *NoticeImage) Validate(action byte) error {
+	return model.ValidateFields(action, m)
+}
+
+func (*NoticeImage) Allow() model.Action     { return NoticeImageModel.Allow }
+func (*NoticeImageList) Allow() model.Action { return NoticeImageModel.Allow }
+
+func (m *NoticeImage) Item() model.Item {
+	return model.Item{ID: m.Id, Label: m.File}
+}
+
+func (*NoticeImage) Indexes() []model.Index { return NoticeImageModel.Indexes }
+
+var NoticeImage_ = struct {
+	Id        string
+	TenantId  string
+	NoticeId  string
+	File      string
+	FileType  string
+	CreatedAt string
+}{
+	Id:        "id",
+	TenantId:  "tenant_id",
+	NoticeId:  "notice_id",
+	File:      "file",
+	FileType:  "file_type",
+	CreatedAt: "created_at",
+}
+
+func (m *NoticeImage) SchemaExt() []model.FieldExt {
+	return []model.FieldExt{
+		{Field: NoticeImageModel.Fields[2], Ref: "public_site_notice", RefColumn: "id", OnDelete: ""},
+	}
+}
+
+type PublishedSite struct {
+	Id          string
+	TenantId    string
+	Content     string
+	PublishedAt time.Nano
+}
+
+func (m *PublishedSite) ModelName() string { return "public_site_published" }
+
+func (m *PublishedSite) Schema() []model.Field { return PublishedSiteModel.Fields }
+
+func (m *PublishedSite) Pointers() []any {
+	return []any{&m.Id, &m.TenantId, &m.Content, (*int64)(&m.PublishedAt)}
+}
+
+func (m *PublishedSite) IsNil() bool { return m == nil }
+
+func (m *PublishedSite) EncodeFields(w model.FieldWriter) {
+	w.String("id", m.Id)
+	w.String("tenant_id", m.TenantId)
+	w.String("content", m.Content)
+	w.Int("published_at", int64(m.PublishedAt))
+}
+
+func (m *PublishedSite) DecodeFields(r model.FieldReader) {
+	if v, ok := r.String("id"); ok {
+		m.Id = v
+	}
+	if v, ok := r.String("tenant_id"); ok {
+		m.TenantId = v
+	}
+	if v, ok := r.String("content"); ok {
+		m.Content = v
+	}
+	if v, ok := r.Int("published_at"); ok {
+		m.PublishedAt = time.Nano(v)
+	}
+}
+
+type PublishedSiteList []*PublishedSite
+
+func (s *PublishedSiteList) Len() int               { return len(*s) }
+func (s *PublishedSiteList) At(i int) model.Fielder { return (*s)[i] }
+func (s *PublishedSiteList) Append() model.Fielder {
+	v := &PublishedSite{}
+	*s = append(*s, v)
+	return v
+}
+func (s *PublishedSiteList) IsNil() bool                      { return s == nil }
+func (s *PublishedSiteList) EncodeFields(_ model.FieldWriter) {}
+func (s *PublishedSiteList) DecodeFields(_ model.FieldReader) {}
+
+func (m *PublishedSite) Validate(action byte) error {
+	return model.ValidateFields(action, m)
+}
+
+func (*PublishedSite) Allow() model.Action     { return PublishedSiteModel.Allow }
+func (*PublishedSiteList) Allow() model.Action { return PublishedSiteModel.Allow }
+
+func (*PublishedSite) Indexes() []model.Index { return PublishedSiteModel.Indexes }
+
+var PublishedSite_ = struct {
+	Id          string
+	TenantId    string
+	Content     string
+	PublishedAt string
+}{
+	Id:          "id",
+	TenantId:    "tenant_id",
+	Content:     "content",
+	PublishedAt: "published_at",
+}
+
 type PendingChange struct {
 	Id          string
 	TenantId    string
@@ -415,6 +691,9 @@ type PendingChange struct {
 	ChangeKind  string
 	ChangedBy   string
 	ChangedAt   time.Nano
+	OnSave      bool
+	ApprovedAt  time.Nano
+	ApprovedBy  string
 }
 
 func (m *PendingChange) ModelName() string { return "public_site_pending_change" }
@@ -422,7 +701,7 @@ func (m *PendingChange) ModelName() string { return "public_site_pending_change"
 func (m *PendingChange) Schema() []model.Field { return PendingChangeModel.Fields }
 
 func (m *PendingChange) Pointers() []any {
-	return []any{&m.Id, &m.TenantId, &m.ModuleName, &m.EntityName, &m.SectionKind, &m.RecordId, &m.RecordLabel, &m.ChangeKind, &m.ChangedBy, (*int64)(&m.ChangedAt)}
+	return []any{&m.Id, &m.TenantId, &m.ModuleName, &m.EntityName, &m.SectionKind, &m.RecordId, &m.RecordLabel, &m.ChangeKind, &m.ChangedBy, (*int64)(&m.ChangedAt), &m.OnSave, (*int64)(&m.ApprovedAt), &m.ApprovedBy}
 }
 
 func (m *PendingChange) IsNil() bool { return m == nil }
@@ -448,6 +727,13 @@ func (m *PendingChange) EncodeFields(w model.FieldWriter) {
 		w.String("changed_by", m.ChangedBy)
 	}
 	w.Int("changed_at", int64(m.ChangedAt))
+	w.Bool("on_save", m.OnSave)
+	if m.ApprovedAt != 0 {
+		w.Int("approved_at", int64(m.ApprovedAt))
+	}
+	if m.ApprovedBy != "" {
+		w.String("approved_by", m.ApprovedBy)
+	}
 }
 
 func (m *PendingChange) DecodeFields(r model.FieldReader) {
@@ -480,6 +766,15 @@ func (m *PendingChange) DecodeFields(r model.FieldReader) {
 	}
 	if v, ok := r.Int("changed_at"); ok {
 		m.ChangedAt = time.Nano(v)
+	}
+	if v, ok := r.Bool("on_save"); ok {
+		m.OnSave = v
+	}
+	if v, ok := r.Int("approved_at"); ok {
+		m.ApprovedAt = time.Nano(v)
+	}
+	if v, ok := r.String("approved_by"); ok {
+		m.ApprovedBy = v
 	}
 }
 
@@ -520,6 +815,9 @@ var PendingChange_ = struct {
 	ChangeKind  string
 	ChangedBy   string
 	ChangedAt   string
+	OnSave      string
+	ApprovedAt  string
+	ApprovedBy  string
 }{
 	Id:          "id",
 	TenantId:    "tenant_id",
@@ -531,6 +829,9 @@ var PendingChange_ = struct {
 	ChangeKind:  "change_kind",
 	ChangedBy:   "changed_by",
 	ChangedAt:   "changed_at",
+	OnSave:      "on_save",
+	ApprovedAt:  "approved_at",
+	ApprovedBy:  "approved_by",
 }
 
 // ModelName is the module identity: Definition.Name.
@@ -580,10 +881,39 @@ func (m *Module) MountOperations(reg crud.Registry) {
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{
+		Model:   &Notice{},
+		NewList: func() model.ModelSlice { return &NoticeList{} },
+		Store:   m.StoreNotice(),
+		Rules:   NoticeModel.Rules,
+		MFA:     NoticeModel.MFA,
+		Create: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
+			return rec.(*Notice).Create(a, tx, m)
+		},
+		Update: func(a crud.CurrentUser, tx crud.Tx, old, next model.Model, fields []string) (crud.RuleAnswer, error) {
+			return next.(*Notice).Update(a, tx, old.(*Notice), fields, m)
+		},
+		Delete: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
+			return rec.(*Notice).Delete(a, tx, m)
+		},
+	})
+	reg.AddStoredEntity(crud.StoredEntity{
+		Model:   &NoticeImage{},
+		NewList: func() model.ModelSlice { return &NoticeImageList{} },
+		Store:   m.StoreNoticeImage(),
+		Rules:   NoticeImageModel.Rules,
+		MFA:     NoticeImageModel.MFA,
+		Search: func(a crud.CurrentUser, filter model.Model) ([]storage.Condition, error) {
+			return (&NoticeImage{}).Search(a, filter.(*NoticeImage), m)
+		},
+	})
+	reg.AddStoredEntity(crud.StoredEntity{
 		Model:   &PendingChange{},
 		NewList: func() model.ModelSlice { return &PendingChangeList{} },
 		Store:   m.StorePendingChange(),
 		Rules:   PendingChangeModel.Rules,
 		MFA:     PendingChangeModel.MFA,
+		Update: func(a crud.CurrentUser, tx crud.Tx, old, next model.Model, fields []string) (crud.RuleAnswer, error) {
+			return next.(*PendingChange).Update(a, tx, old.(*PendingChange), fields, m)
+		},
 	})
 }

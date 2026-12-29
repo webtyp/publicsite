@@ -22,7 +22,7 @@
 | [TestPreview_ShowsPendingBadgeAndList](../tests/preview_test.go) | Pending changes populate the red menu badge count and appear in the preview pending-changes summary |
 | [TestRenderLanding_FollowsPositionAndTemplate](../tests/sections_test.go) | Sections render in position order, each by its template, with its own photos only |
 | [TestSectionWithPhotos_IsNotDeleted](../tests/sections_test.go) | A section that still has photos is refused on delete; one without photos is deleted |
-| [TestPublishNow_ShipsEverySectionPhoto](../tests/sections_test.go) | The published static site carries every uploaded photo under img/ and index.html points at it |
+| [TestPublishNow_ShipsEveryPhoto](../tests/sections_test.go) | The published static site carries every uploaded photo under img/ and index.html points at it |
 | [TestSectionPhotos_ListOnlyTheirOwn](../tests/sections_test.go) | A read filtered by section returns only its photos; an unfiltered read returns every photo of the site |
 | [TestRenderLanding_RendersMarkdownBodySafely](../tests/sections_test.go) | Section Markdown body renders bold, italic, lists and safe links as DOM elements while escaping raw HTML and blocking unsafe URLs |
 | [TestSitePage_FramedByItsOwnOriginOnly](../tests/serve_test.go) | The site page may be framed by the app's own origin and by no other: frame-ancestors 'self' with X-Frame-Options SAMEORIGIN |
@@ -46,3 +46,18 @@
 | [TestPublishButton_SaysTheLastPublicationUnderIt](../tests/publish_footer_wasm_test.go) | «Last publication» is a line under «Publish», hidden while there is none, and says the new one at once |
 | [TestUnpublishedChanges_TheListOpensAndCloses](../tests/publish_footer_wasm_test.go) | The list of unpublished changes opens over its button and closes with the same button, Esc, a press outside, or publishing |
 | [TestSettings_AnEmptyColorShowsTheOneTheSiteHas](../tests/demo_test.go) | A colour field left empty shows the colour the site has then: the framework theme's |
+| [TestClosedDays](../tests/closed_days_test.go) | Coming holidays and closures → one closed day per date, sorted; past days, weekdays that never open and bad dates are left out |
+| [TestClosedDay_IsSaidEverywhere](../tests/closed_days_test.go) | A closure → the window, the line at the top, a «Cerrado» row in the hours, `llms.txt` and `openingHoursSpecification` for search engines all say it |
+| [TestNotices_NoneDrawNothing](../tests/closed_days_test.go) | No closed day and no notice → neither window nor line on the page |
+| [TestNotices_InTheEditorOnlyTheOnesOfToday](../tests/closed_days_test.go) | The editor's page draws only the notices a visitor would see today |
+| [TestSnapshot_KnowsItsDay](../tests/closed_days_test.go) | A snapshot says which day it was built, for the editor and the page |
+| [TestFacts_GoOutWhenSavedAndTakeNothingElseWithThem](../tests/facts_test.go) | A closure saved by somebody who may publish → on the site at once; an unpublished text stays unpublished |
+| [TestFacts_WaitForApprovalAndGoOutAlone](../tests/facts_test.go) | Saved by somebody who may not publish → waits and says so; approved → goes out, and only that one |
+| [TestFacts_AnUnapprovedDeletionChangesNothing](../tests/facts_test.go) | A closure deleted without approval stays on the site |
+| [TestPendingChange_OnlyAFactIsApproved](../tests/facts_test.go) | Approving a text or changing any other field of a pending change → refused |
+| [TestFacts_AreTriedAgainWhenTheDestinationIsDown](../tests/facts_test.go) | The destination does not answer → the person is told, and the «facts» task publishes it later |
+| [TestFacts_NeverPublishASiteForTheFirstTimeWithOtherChanges](../tests/facts_test.go) | A site that never went out, with other changes waiting → a fact does not publish it |
+| [TestFacts_TheDailyTaskFindsWhatNobodyAnnounced](../tests/facts_test.go) | A holiday stored with no event → the «daily» task publishes it; nothing new → no publish |
+| [TestNotice_GoesOutWithItsPhoto](../tests/facts_test.go) | A notice and its photo go out by themselves; the photos of unpublished sections do not |
+| [TestDemo_ApprovingLetsOutOnlyThatChange](../tests/notices_tab_test.go) | Approving the demo's waiting closure clears that change and leaves the others waiting for Publish |
+| [TestNotices_TheListSaysWhenVisitorsSeeEachOne](../tests/notices_tab_test.go) | A notice of today, a coming one and one that is over → the list says «now», «from» and «over» |

@@ -129,8 +129,18 @@ func (m *Module) MountPublicSite(r router.Router) {
 // publicReader is who reads the site's photos on behalf of an anonymous visitor: the page is public, so is a photo.
 const publicReader = "publicsite"
 
-// readImage brings the bytes of the photo id through public_site_image's file operation, as the admin screens do.
+// readImage brings the bytes of the photo id, of a section or of a notice, through its entity's own file operation, as
+// the admin screens do.
 func (m *Module) readImage(id string, done func(file []byte, mime string, err error)) {
 	fetcher := crud.LoopbackActingAs(nil, publicReader, m).(router.FileFetcher)
-	fetcher.FetchFile(router.Operation{Module: ModelName, Entity: ImageModel.Name + crud.FileOperationSuffix, Action: model.Read}, id, done)
+	read := func(entity string, done func(file []byte, mime string, err error)) {
+		fetcher.FetchFile(router.Operation{Module: ModelName, Entity: entity + crud.FileOperationSuffix, Action: model.Read}, id, done)
+	}
+	read(ImageModel.Name, func(file []byte, mime string, err error) {
+		if err != nil {
+			read(NoticeImageModel.Name, done)
+			return
+		}
+		done(file, mime, nil)
+	})
 }

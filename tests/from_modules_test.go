@@ -30,26 +30,28 @@ var fakeStaffDef = model.Definition{
 
 func (f *fakeStaff) ModelName() string     { return fakeStaffDef.Name }
 func (f *fakeStaff) Schema() []model.Field { return fakeStaffDef.Fields }
-func (f *fakeStaff) Pointers() []any       { return []any{&f.Id, &f.Name, &f.Specialty, &f.Secret, &f.IsActive} }
-func (f *fakeStaff) IsNil() bool           { return f == nil }
+func (f *fakeStaff) Pointers() []any {
+	return []any{&f.Id, &f.Name, &f.Specialty, &f.Secret, &f.IsActive}
+}
+func (f *fakeStaff) IsNil() bool                    { return f == nil }
 func (f *fakeStaff) EncodeFields(model.FieldWriter) {}
 func (f *fakeStaff) DecodeFields(model.FieldReader) {}
-func (f *fakeStaff) Validate(byte) error   { return nil }
-func (*fakeStaff) Allow() model.Action     { return fakeStaffDef.Allow }
+func (f *fakeStaff) Validate(byte) error            { return nil }
+func (*fakeStaff) Allow() model.Action              { return fakeStaffDef.Allow }
 
 type fakeStaffList []*fakeStaff
 
-func (l *fakeStaffList) Len() int             { return len(*l) }
+func (l *fakeStaffList) Len() int               { return len(*l) }
 func (l *fakeStaffList) At(i int) model.Fielder { return (*l)[i] }
 func (l *fakeStaffList) Append() model.Fielder {
 	v := &fakeStaff{}
 	*l = append(*l, v)
 	return v
 }
-func (l *fakeStaffList) IsNil() bool                 { return l == nil }
+func (l *fakeStaffList) IsNil() bool                    { return l == nil }
 func (l *fakeStaffList) EncodeFields(model.FieldWriter) {}
 func (l *fakeStaffList) DecodeFields(model.FieldReader) {}
-func (*fakeStaffList) Allow() model.Action           { return fakeStaffDef.Allow }
+func (*fakeStaffList) Allow() model.Action              { return fakeStaffDef.Allow }
 
 type fakeModule struct {
 	store crud.Store

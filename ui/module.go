@@ -1,5 +1,5 @@
 // Package ui is the browser side of webtyp.com/publicsite: a single «Website» screen pairing the live DOM preview
-// with a collapsible floating right-hand editor drawer (sections + site settings + search engines + publish).
+// with a collapsible floating right-hand editor drawer (sections + notices + site settings + search engines + publish).
 package ui
 
 import (
@@ -19,6 +19,7 @@ const (
 	SettingsLabel lang.Text = "Site settings"
 	SectionsLabel lang.Text = "Sections"
 	SearchLabel   lang.Text = "Search engines"
+	NoticesLabel  lang.Text = "Notices"
 	textEdit      lang.Text = "Edit"
 )
 
@@ -56,6 +57,18 @@ const (
 	textPickSection       lang.Text = "Press a section of the site, or pick it in the list, to edit it."
 	textDraft             lang.Text = "Draft"
 	textAddSection        lang.Text = "Add section"
+	textAddNotice         lang.Text = "Add notice"
+	textClosedDays        lang.Text = "Closed days"
+	textFromCalendar      lang.Text = "They come from the calendar by themselves: change them there."
+	textShownNow          lang.Text = "Shown now"
+	textShownFrom         lang.Text = "Shown from day"
+	textNoticeOver        lang.Text = "No longer shown"
+	textWaitsApproval     lang.Text = "Waiting for approval"
+	textGoesByItself      lang.Text = "It goes out by itself"
+	textApprove           lang.Text = "Approve"
+	textFactsPublished    lang.Text = "The website already shows the change"
+	textFactsWaiting      lang.Text = "Saved. The website will show it when somebody who may publish approves it"
+	textFactsFailed       lang.Text = "Saved. The website did not answer: it will be tried again by itself"
 	textSettingsMissing   lang.Text = "Save the site settings before publishing"
 )
 
@@ -104,5 +117,6 @@ const (
 
 const (
 	descSite     lang.Text = "Preview, edit sections, review unpublished changes and publish the website."
+	descNotices  lang.Text = "What visitors read first when they enter the site."
 	descSettings lang.Text = "Domain, theme, colors and publish state of the site."
 )

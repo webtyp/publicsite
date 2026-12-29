@@ -111,7 +111,7 @@ func JSONLD(snap Snapshot) string {
 		address.text("streetAddress", snap.Brand.Address)
 		address.text("addressLocality", snap.Brand.City)
 		place.raw("address", address.String())
-		place.raw("openingHoursSpecification", openingHours(snap.Hours))
+		place.raw("openingHoursSpecification", openingHours(snap))
 	}
 	place.text("image", shareImage(snap, snap.Sections))
 	place.text("hasMap", secureAddress(snap.Settings.MapsUrl))
@@ -147,10 +147,14 @@ func businessTypeOf(snap Snapshot) BusinessType {
 // weekdaysInEnglish are schema.org's days, by HoursItem.Weekday.
 var weekdaysInEnglish = [...]string{"", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
 
-// openingHours lists the opening hours that say their day and both times; "" when none does.
-func openingHours(hours []HoursItem) string {
+// allDayClosed is both hours of a day the place does not open, as Google reads it.
+const allDayClosed = "00:00"
+
+// openingHours lists the opening hours that say their day and both times, and the coming days the place closes; "" when
+// there is none.
+func openingHours(snap Snapshot) string {
 	list := ""
-	for _, h := range hours {
+	for _, h := range snap.Hours {
 		if h.Weekday < 1 || h.Weekday >= len(weekdaysInEnglish) || h.Opens == "" || h.Closes == "" {
 			continue
 		}
@@ -166,6 +170,15 @@ func openingHours(hours []HoursItem) string {
 	}
 	if list == "" {
 		return ""
+	}
+	for _, d := range snap.ClosedDays() {
+		day := jsonObject{}
+		day.text("@type", "OpeningHoursSpecification")
+		day.text("opens", allDayClosed)
+		day.text("closes", allDayClosed)
+		day.text("validFrom", d.Date)
+		day.text("validThrough", d.Date)
+		list += "," + day.String()
 	}
 	return "[" + list + "]"
 }

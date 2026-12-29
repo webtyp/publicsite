@@ -85,7 +85,7 @@ func TestSectionWithPhotos_IsNotDeleted(t *testing.T) {
 }
 
 // The published static site carries every uploaded photo as a file next to index.html, and the page points at it.
-func TestPublishNow_ShipsEverySectionPhoto(t *testing.T) {
+func TestPublishNow_ShipsEveryPhoto(t *testing.T) {
 	m := newModule(t, orm.New(mem.New()), seed.DemoTenant, &counterIDs{})
 	if err := seed.Load(m); err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestPublishNow_ShipsEverySectionPhoto(t *testing.T) {
 			photos = append(photos, f)
 		}
 	}
-	const demoPhotos = 3 // two hero slides and the about photo
+	const demoPhotos = 4 // two hero slides, the about photo and the notice's
 	if len(photos) != demoPhotos {
 		t.Fatalf("published %d photos, want %d", len(photos), demoPhotos)
 	}

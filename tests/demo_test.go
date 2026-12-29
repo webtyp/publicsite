@@ -6,6 +6,7 @@ import (
 
 	"webtyp.com/crud"
 	"webtyp.com/css"
+	"webtyp.com/lang"
 	"webtyp.com/model"
 	"webtyp.com/publicsite"
 	"webtyp.com/publicsite/seed"
@@ -37,6 +38,18 @@ func pendingCount(t *testing.T, c router.Caller) int {
 	return len(list)
 }
 
+// companion is the tab of the editor called label.
+func companion(t *testing.T, stage *view.FloatingStage, label lang.Text) view.Presenter {
+	t.Helper()
+	for _, c := range stage.Companions {
+		if c.Label == label {
+			return c.Presenter
+		}
+	}
+	t.Fatalf("the editor has no tab %q", label)
+	return nil
+}
+
 // The demo showed a site in colours its settings did not have, never counted a change, and had no last publication.
 func TestDemo_ChangesAndPublishesLikeTheApp(t *testing.T) {
 	d, err := seed.Demo()
@@ -54,7 +67,7 @@ func TestDemo_ChangesAndPublishesLikeTheApp(t *testing.T) {
 
 	screen := d.Screens(view.BrowserDeps{Caller: c})[0].FloatingOver
 	screen.Stage.(*ui.PreviewView).Activate()
-	settings := screen.Companions[0].Presenter
+	settings := companion(t, screen, ui.SettingsLabel)
 	settings.Reload(nil)
 	waiting := pendingCount(t, c)
 	const green = "#16a34a"

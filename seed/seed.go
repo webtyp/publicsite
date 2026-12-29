@@ -4,9 +4,11 @@ import (
 	_ "embed"
 
 	"webtyp.com/crud"
+	"webtyp.com/fmt"
 	"webtyp.com/model"
 	"webtyp.com/publicsite"
 	"webtyp.com/router"
+	"webtyp.com/time"
 )
 
 // demoUser is who uses the standalone demo (its only DemoCase) and who uploads the demo data.
@@ -18,7 +20,11 @@ const DemoTenant = "demo-tenant"
 // DemoSnapshot returns realistic generic public data (organization, specialties, team, hours)
 // for previewing the public website in standalone demos without importing other modules.
 func DemoSnapshot() publicsite.Snapshot {
+	today := time.MachineZone().Date(time.NowUnix())
+	closed := demoClosures(today)
 	return publicsite.Snapshot{
+		Today:    today,
+		Holidays: closed[:],
 		Brand: publicsite.BrandInfo{
 			Name:    "Centro Médico del Sur",
 			Address: "Av. Libertad 420, Piso 2",
@@ -51,6 +57,28 @@ func DemoSnapshot() publicsite.Snapshot {
 		},
 	}
 }
+
+// demoClosures are two coming days the demo clinic closes, as its calendar would give them: the first one already
+// announced; the second, marked by a doctor, waits for approval.
+func demoClosures(today string) [2]publicsite.HolidayItem {
+	return [2]publicsite.HolidayItem{
+		{ID: "demo-closure-1", OnSave: true, Date: nextWeekday(today, 1), Name: "Desinfección general de los pabellones. Si tenías hora, te llamaremos para darte otra."},
+		{ID: "demo-closure-2", OnSave: true, Date: nextWeekday(today, 4), Name: "Jornada de capacitación del equipo."},
+	}
+}
+
+// nextWeekday is the first day from Monday to Friday at least n days after day.
+func nextWeekday(day string, n int) string {
+	at, _ := time.ParseDateUTC(day) // day comes from the clock
+	at += time.Unix(n) * oneDay
+	for time.WeekdayUTC(at)%6 == 0 { // Saturday or Sunday
+		at += oneDay
+	}
+	year, month, d, _, _, _ := time.CivilUTC(at)
+	return fmt.Sprintf("%04d-%02d-%02d", year, month, d)
+}
+
+const oneDay = time.Unix(time.Day)
 
 type demoSource struct{}
 
@@ -133,7 +161,20 @@ func Load(m *publicsite.Module) error {
 			}
 		}
 	}
-	return nil
+	today := time.MachineZone().Date(time.NowUnix())
+	var notice publicsite.Notice
+	c.Call(crudOp(publicsite.NoticeModel.Name, model.Create), &crud.CreateArgs{Records: []model.Model{&publicsite.Notice{
+		Title:     "Vacunación sin hora previa",
+		Message:   "De lunes a viernes, de 9:00 a 13:00, en el primer piso.\nTrae tu carnet y tu libreta de vacunas.",
+		ShowFrom:  today,
+		ShowUntil: nextWeekday(today, 20),
+	}}}, &notice, func(e error) { err = e })
+	if err != nil {
+		return err
+	}
+	photo := &publicsite.NoticeImage{NoticeId: notice.Id}
+	sender.SendFile(crudOp(publicsite.NoticeImageModel.Name, model.Create), photo, demoAbout, photo, func(e error) { err = e })
+	return err
 }
 
 func crudOp(entity string, action model.Action) router.Operation {

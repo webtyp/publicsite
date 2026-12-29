@@ -12,6 +12,7 @@ import (
 	"webtyp.com/model"
 	"webtyp.com/publicsite"
 	"webtyp.com/router"
+	"webtyp.com/time"
 	"webtyp.com/view"
 	"webtyp.com/widget"
 )
@@ -40,6 +41,10 @@ type PreviewView struct {
 	bands         []sectionBand // the sections on screen, to scroll to the chosen one
 	lastSnap      *publicsite.Snapshot
 	nodes         *dom.SignalNodes
+	noticePhotos  view.FileReader // reads the bytes of each notice photo
+	closed        *closedDays
+	notice        string     // id of the notice open in the editor, drawn over the site; "" = none
+	active        bool       // the screen has been opened
 	shown         []photoURL // blob: URLs of the photos already read, reused across redraws
 }
 
@@ -148,8 +153,53 @@ func (p *PreviewView) markChosen(id string) {
 	}
 }
 
+// reload is Activate for a change made elsewhere: a screen nobody opened yet reads nothing.
+func (p *PreviewView) reload() {
+	if p.active {
+		p.Activate()
+	}
+}
+
+// today is the day the site is drawn, "2026-12-30".
+func (p *PreviewView) today() string {
+	if p.lastSnap != nil && p.lastSnap.Today != "" {
+		return p.lastSnap.Today
+	}
+	return time.MachineZone().Date(time.NowUnix())
+}
+
+// showNotice draws a notice over the site as its window shows it, and scrolls to it; "" takes it away.
+func (p *PreviewView) showNotice(id string) {
+	p.notice = id
+	if p.closed != nil {
+		p.closed.open.Set(id)
+	}
+	if p.lastSnap == nil {
+		return
+	}
+	if drawn := p.draw(); drawn != nil {
+		if ref, ok := drawn.Ref(); ok {
+			ref.ScrollToTop()
+		}
+	}
+}
+
+// draw puts the site on the stage, under the notice open in the editor, which it returns; nil = none.
+func (p *PreviewView) draw() (notice *dom.Element) {
+	p.bands = p.bands[:0]
+	var nodes []*dom.Element
+	if p.notice != "" {
+		if notice = publicsite.RenderNoticePreview(*p.lastSnap, p.notice); notice != nil {
+			nodes = append(nodes, notice)
+		}
+	}
+	p.nodes.Set(append(nodes, publicsite.RenderLandingForEditing(*p.lastSnap, p.editor()).Render()))
+	return notice
+}
+
 // Activate fetches the current public snapshot, settings, sections and their photos, and re-renders the site.
 func (p *PreviewView) Activate() {
+	p.active = true
 	p.pending.Refresh()
 	if p.baseSnap != nil {
 		p.loadEditableData(p.baseSnap())
@@ -165,35 +215,41 @@ func (p *PreviewView) Activate() {
 }
 
 func (p *PreviewView) loadEditableData(snap publicsite.Snapshot) {
-	var settingsList publicsite.SettingsList
-	p.caller.Call(
-		router.Operation{Module: publicsite.ModelName, Entity: publicsite.SettingsModel.Name, Action: model.Read},
-		&crud.ReadArgs{Limit: 1},
-		&settingsList,
-		func(err error) {
-			if err == nil && len(settingsList) > 0 {
-				snap.Settings = *settingsList[0]
-			}
-			var sectionList publicsite.SectionList
-			p.caller.Call(
-				router.Operation{Module: publicsite.ModelName, Entity: publicsite.SectionModel.Name, Action: model.Read},
-				&crud.ReadArgs{Limit: 50},
-				&sectionList,
-				func(err error) {
-					if err == nil {
-						snap.Sections = nil
-						for _, sec := range sectionList {
-							if sec != nil {
-								snap.Sections = append(snap.Sections, *sec)
-							}
-						}
-						publicsite.SortByPosition(snap.Sections)
+	var settings publicsite.SettingsList
+	p.read(publicsite.SettingsModel.Name, 1, &settings, func(err error) {
+		if err == nil && len(settings) > 0 {
+			snap.Settings = *settings[0]
+		}
+		var sections publicsite.SectionList
+		p.read(publicsite.SectionModel.Name, maxSections, &sections, func(err error) {
+			if err == nil {
+				snap.Sections = nil
+				for _, sec := range sections {
+					if sec != nil {
+						snap.Sections = append(snap.Sections, *sec)
 					}
-					p.loadPhotos(snap)
-				},
-			)
-		},
-	)
+				}
+				publicsite.SortByPosition(snap.Sections)
+			}
+			var notices publicsite.NoticeList
+			p.read(publicsite.NoticeModel.Name, maxPhotos, &notices, func(err error) {
+				if err == nil {
+					snap.Notices = nil
+					for _, n := range notices {
+						if n != nil {
+							snap.Notices = append(snap.Notices, publicsite.NoticeItem{ID: n.Id, Title: n.Title, Text: n.Message, From: n.ShowFrom, Until: n.ShowUntil})
+						}
+					}
+				}
+				p.loadPhotos(snap)
+			})
+		})
+	})
+}
+
+// read asks for the records of one of the module's own entities.
+func (p *PreviewView) read(entity string, limit int64, into model.Decodable, done func(error)) {
+	p.caller.Call(router.Operation{Module: publicsite.ModelName, Entity: entity, Action: model.Read}, &crud.ReadArgs{Limit: limit}, into, done)
 }
 
 // editSection opens a section pressed on the site. With the drawer closed the site is only looked at.
@@ -245,8 +301,10 @@ func (p *PreviewView) renderSnapshot(snap publicsite.Snapshot) {
 	}
 	p.primary.Set(snap.Settings.PrimaryColor)
 	p.accent.Set(snap.Settings.AccentColor)
-	p.bands = p.bands[:0]
-	p.nodes.Set([]*dom.Element{publicsite.RenderLandingForEditing(copySnap, p.editor()).Render()})
+	if p.closed != nil {
+		p.closed.show(copySnap)
+	}
+	p.draw()
 	if moved { // «Move up»/«Move down»: the site follows the section to its new place
 		p.reveal(p.chosen.Get())
 	}
@@ -262,67 +320,88 @@ func sectionPlace(snap *publicsite.Snapshot, id string) int {
 	return 0
 }
 
-// loadPhotos reads the section photos the preview does not hold yet, then draws snap with all of them.
+// loadPhotos reads the photos the preview does not hold yet, of sections and notices, then draws snap with all of them.
 func (p *PreviewView) loadPhotos(snap publicsite.Snapshot) {
-	var rows publicsite.ImageList
-	p.caller.Call(
-		router.Operation{Module: publicsite.ModelName, Entity: publicsite.ImageModel.Name, Action: model.Read},
-		&crud.ReadArgs{Limit: maxPhotos},
-		&rows,
-		func(err error) {
+	var ofSections publicsite.ImageList
+	p.read(publicsite.ImageModel.Name, maxPhotos, &ofSections, func(err error) {
+		if err != nil {
+			p.renderSnapshot(snap)
+			return
+		}
+		var ofNotices publicsite.NoticeImageList
+		p.read(publicsite.NoticeImageModel.Name, maxPhotos, &ofNotices, func(err error) {
 			if err != nil {
 				p.renderSnapshot(snap)
 				return
 			}
-			p.keepOnly(rows)
-			pending := 0
-			for _, img := range rows {
-				if p.urlOf(img.Id) == "" {
-					pending++
-				}
+			var photos []photo
+			for _, img := range ofSections {
+				photos = append(photos, photo{id: img.Id, reader: p.photos})
 			}
-			finish := func() {
+			for _, img := range ofNotices {
+				photos = append(photos, photo{id: img.Id, reader: p.noticePhotos})
+			}
+			p.fetchPhotos(photos, func() {
 				snap.Images = snap.Images[:0]
-				for _, img := range rows {
+				for _, img := range ofSections {
 					if url := p.urlOf(img.Id); url != "" {
 						snap.Images = append(snap.Images, publicsite.SectionImage{SectionID: img.SectionId, URL: url})
 					}
 				}
-				p.renderSnapshot(snap)
-			}
-			if pending == 0 {
-				finish()
-				return
-			}
-			for _, img := range rows {
-				if p.urlOf(img.Id) != "" {
-					continue
+				for _, img := range ofNotices {
+					for i := range snap.Notices {
+						if snap.Notices[i].ID == img.NoticeId && snap.Notices[i].Image == "" {
+							snap.Notices[i].Image = p.urlOf(img.Id)
+						}
+					}
 				}
-				id := img.Id
-				p.photos.ReadFile(id, func(file []byte, mime string, err error) {
-					if err == nil {
-						p.shown = append(p.shown, photoURL{id: id, url: dom.FileURL(file, mime)})
-					}
-					pending--
-					if pending == 0 {
-						finish()
-					}
-				})
-			}
-		},
-	)
+				p.renderSnapshot(snap)
+			})
+		})
+	})
 }
 
-// keepOnly frees the URLs of photos that are no longer in rows (deleted since the last redraw).
-func (p *PreviewView) keepOnly(rows publicsite.ImageList) {
+// photo is one photo to show and who reads its bytes.
+type photo struct {
+	id     string
+	reader view.FileReader
+}
+
+// fetchPhotos reads the photos not held yet, frees the ones that are gone and then runs done.
+func (p *PreviewView) fetchPhotos(photos []photo, done func()) {
+	p.keepOnly(photos)
+	var missing []photo
+	for _, ph := range photos {
+		if ph.reader != nil && p.urlOf(ph.id) == "" {
+			missing = append(missing, ph)
+		}
+	}
+	if len(missing) == 0 {
+		done()
+		return
+	}
+	left := len(missing)
+	for _, ph := range missing {
+		id := ph.id
+		ph.reader.ReadFile(id, func(file []byte, mime string, err error) {
+			if err == nil {
+				p.shown = append(p.shown, photoURL{id: id, url: dom.FileURL(file, mime)})
+			}
+			left--
+			if left == 0 {
+				done()
+			}
+		})
+	}
+}
+
+// keepOnly frees the URLs of photos that are no longer in photos (deleted since the last redraw).
+func (p *PreviewView) keepOnly(photos []photo) {
 	kept := p.shown[:0]
 	for _, s := range p.shown {
 		still := false
-		for _, img := range rows {
-			if img.Id == s.id {
-				still = true
-				break
-			}
+		for _, ph := range photos {
+			still = still || ph.id == s.id
 		}
 		if still {
 			kept = append(kept, s)
@@ -342,5 +421,8 @@ func (p *PreviewView) urlOf(id string) string {
 	return ""
 }
 
-// maxPhotos caps how many section photos the preview reads.
-const maxPhotos = 200
+// What the preview reads at most of each.
+const (
+	maxPhotos   = 200
+	maxSections = 50
+)

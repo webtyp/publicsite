@@ -90,34 +90,71 @@ func staticImageURL(id string) string {
 	return imagePath + "/" + id
 }
 
-// imageArtifacts reads the bytes of every section photo as files of the static site, at staticImageURL.
-func (m *Module) imageArtifacts() ([]Artifact, error) {
+// imageArtifacts reads the bytes of every photo snap shows as files of the static site, at staticImageURL. A photo
+// deleted since snap was published is taken off snap: a page never points at a file that is not there.
+func (m *Module) imageArtifacts(snap *Snapshot) ([]Artifact, error) {
 	var ids []string
 	if err := m.StoreImage().ReadAll(func() model.Model { return &Image{} }, crud.Query{Limit: maxImages}, func(row model.Model) {
-		if img, ok := row.(*Image); ok {
-			ids = append(ids, img.Id)
-		}
+		ids = append(ids, row.(*Image).Id)
 	}); err != nil {
 		return nil, err
 	}
-	files := make([]Artifact, 0, len(ids))
-	for _, id := range ids {
-		var file []byte
-		var readErr error
-		m.readImage(id, func(b []byte, _ string, err error) { file, readErr = b, err })
-		if readErr != nil {
-			return nil, readErr
-		}
-		files = append(files, Artifact{Path: staticImageURL(id)[1:], Content: file})
+	if err := m.StoreNoticeImage().ReadAll(func() model.Model { return &NoticeImage{} }, crud.Query{Limit: maxImages}, func(row model.Model) {
+		ids = append(ids, row.(*NoticeImage).Id)
+	}); err != nil {
+		return nil, err
 	}
+	var files []Artifact
+	take := func(url string) (there bool, err error) {
+		for _, id := range ids {
+			if staticImageURL(id) != url {
+				continue
+			}
+			var file []byte
+			m.readImage(id, func(b []byte, _ string, readErr error) { file, err = b, readErr })
+			files = append(files, Artifact{Path: url[1:], Content: file})
+			return true, err
+		}
+		return false, nil
+	}
+	var shown []SectionImage
+	for _, img := range snap.Images {
+		there, err := take(img.URL)
+		if err != nil {
+			return nil, err
+		}
+		if there {
+			shown = append(shown, img)
+		}
+	}
+	snap.Images = shown
+	notices := append([]NoticeItem(nil), snap.Notices...)
+	for i := range notices {
+		if notices[i].Image == "" {
+			continue
+		}
+		there, err := take(notices[i].Image)
+		if err != nil {
+			return nil, err
+		}
+		if !there {
+			notices[i].Image = ""
+		}
+	}
+	snap.Notices = notices
 	return files, nil
 }
 
-// PublishNow builds the current public snapshot and delivers its artifacts when publishing is enabled. Without a
-// publisher, or with Settings.IsPublished off, it publishes nothing and returns an empty Publication.
+// PublishNow publishes the site with everything it has now, when publishing is enabled: every unpublished change goes
+// with it, the ones that waited for approval too. Without a publisher, or with Settings.IsPublished off, it publishes
+// nothing and returns an empty Publication.
 func (m *Module) PublishNow(reason string) (Publication, error) {
 	if m.publisher == nil {
 		return Publication{}, nil
+	}
+	carried, err := m.pendingChanges() // before reading the content: a change saved meanwhile keeps waiting
+	if err != nil {
+		return Publication{}, err
 	}
 	snap, err := m.buildSnapshot(staticImageURL)
 	if err != nil {
@@ -126,16 +163,34 @@ func (m *Module) PublishNow(reason string) (Publication, error) {
 	if !snap.Settings.IsPublished {
 		return Publication{}, nil
 	}
+	if reason == "" {
+		reason = "publicsite: update site"
+	}
+	pub, err := m.send(snap, reason)
+	if err != nil {
+		return pub, err
+	}
+	if pub.Destination != "" {
+		err := m.rememberSite(snap)
+		if err == nil {
+			err = m.clearChanges(carried)
+		}
+		if err != nil && m.log != nil {
+			m.log(errPendingNotCleared, err)
+		}
+	}
+	return pub, nil
+}
+
+// send draws snap as a static site and delivers it.
+func (m *Module) send(snap Snapshot, reason string) (Publication, error) {
 	snap.HomeURL = "/"
 	cssText := ""
 	if m.stylesheet != nil {
 		// The brand colours travel at the end of the one stylesheet: a static site links no ThemeURL.
 		cssText = m.stylesheet() + m.themeCSS(snap)
 	}
-	if reason == "" {
-		reason = "publicsite: update site"
-	}
-	files, err := m.imageArtifacts()
+	files, err := m.imageArtifacts(&snap)
 	if err != nil {
 		return Publication{}, err
 	}
@@ -151,16 +206,7 @@ func (m *Module) PublishNow(reason string) (Publication, error) {
 	default:
 		snap.Brand.LogoURL = "" // the static site has none of the app's routes: no logo rather than a broken one
 	}
-	pub, err := m.publisher.Publish(append(BuildArtifacts(snap, cssText), files...), reason)
-	if err != nil {
-		return pub, err
-	}
-	if pub.Destination != "" {
-		if clearErr := m.clearPendingChanges(); clearErr != nil && m.log != nil {
-			m.log(errPendingNotCleared, clearErr)
-		}
-	}
-	return pub, nil
+	return m.publisher.Publish(append(BuildArtifacts(snap, cssText), files...), reason)
 }
 
 // WithLog reports, through log, each publish a change of public data triggers: where the site went, or why it did
@@ -179,38 +225,54 @@ func (m *Module) LastPublication() (Publication, error) {
 	return m.lastPublication, m.lastPublishErr
 }
 
-// WatchPublicModules subscribes to crud change events for publicsite's own tables (settings, sections, photos) and
-// every entity in modules that explicitly declares PublicKind != model.PublicNone. Each change is stored as a pending
-// change row in public_site_pending_change until the user publishes the site; private entities are never watched.
+// WatchPublicModules subscribes to crud change events for publicsite's own tables (settings, sections, photos, notices)
+// and every entity in modules that explicitly declares PublicKind != model.PublicNone; private entities are never
+// watched. Each change is stored as a pending change row in public_site_pending_change until the site goes out with it.
+// A fact (PublicTiming: model.PublishedOnSave) goes out by itself when whoever saved it may publish the site; saved by
+// anybody else, it goes out once somebody who may approves it.
 func (m *Module) WatchPublicModules(sub events.Subscriber, modules ...model.ModuleDefinition) {
 	if sub == nil {
 		return
 	}
 	actions := [...]model.Action{model.Create, model.Update, model.Delete}
-	watchEntity := func(modName, entityName string, pubKind model.PublicKind) {
+	watchEntity := func(modName string, ent model.Definition) {
 		for _, a := range actions {
-			topic := crud.Topic(modName, entityName, a)
+			topic := crud.Topic(modName, ent.Name, a)
 			if topic == "" {
 				continue
 			}
 			act := a
 			sub.Subscribe(topic, func(e events.Event) {
-				m.recordPendingChange(modName, entityName, pubKind, act, e)
+				m.recordPendingChange(modName, ent, act, e)
 			})
 		}
 	}
 
-	watchEntity(Definition.Name, SettingsModel.Name, model.PublicNone)
-	watchEntity(Definition.Name, SectionModel.Name, model.PublicNone)
-	watchEntity(Definition.Name, ImageModel.Name, model.PublicNone)
+	watchEntity(Definition.Name, SettingsModel)
+	watchEntity(Definition.Name, SectionModel)
+	watchEntity(Definition.Name, ImageModel)
+	watchEntity(Definition.Name, asFact(NoticeModel))
+	watchEntity(Definition.Name, asFact(NoticeImageModel))
 
 	for _, mod := range modules {
 		for _, ent := range mod.Entities {
 			if ent.PublicKind != model.PublicNone {
-				watchEntity(mod.Name, ent.Name, ent.PublicKind)
+				watchEntity(mod.Name, ent)
 			}
 		}
 	}
+	// An approval: the notice publicsite itself sends on this topic (announce) carries no change.
+	sub.Subscribe(crud.Topic(Definition.Name, PendingChangeModel.Name, model.Update), func(e events.Event) {
+		if ch, ok := e.Payload.(*crud.Change); ok && ch != nil && ch.Touched(PendingChange_.ApprovedAt) {
+			m.goOut(ch.UserID)
+		}
+	})
+}
+
+// asFact is one of publicsite's own tables that goes out when saved, as the entities of other modules declare it.
+func asFact(def model.Definition) model.Definition {
+	def.PublicTiming = model.PublishedOnSave
+	return def
 }
 
 // remember keeps the outcome of a publish for LastPublication and logs it.

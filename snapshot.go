@@ -3,10 +3,13 @@ package publicsite
 import (
 	"webtyp.com/crud"
 	"webtyp.com/model"
+	"webtyp.com/time"
 )
 
 // BrandInfo holds the public identity of the organization (from organization module).
 type BrandInfo struct {
+	ID      string // its record, for a fact that waits for approval (HoursItem.ID)
+	OnSave  bool   // it goes out as soon as it is saved
 	Name    string
 	Address string
 	City    string // city or town of Address
@@ -46,18 +49,30 @@ type PersonItem struct {
 
 // HoursItem holds one public opening-hours row.
 type HoursItem struct {
-	Days  string
-	Hours string
+	ID     string // its record: a change of it may have to wait for approval
+	OnSave bool   // it goes out as soon as it is saved (model.PublishedOnSave)
+	Days   string
+	Hours  string
 	// The same for search engines; left empty when Days or Hours is free text.
 	Weekday int    // 1 = Monday … 7 = Sunday; 0 = not one day
 	Opens   string // "08:30"
 	Closes  string // "18:00"
 }
 
-// HolidayItem holds one upcoming public holiday or closure.
+// HolidayItem is one day the place does not open: a holiday, or a closure of its own.
 type HolidayItem struct {
-	Date string
-	Name string
+	ID     string
+	OnSave bool
+	Date   string // "2026-12-30"
+	Name   string // the holiday, or why it closes, as somebody typed it; often empty
+}
+
+// NoticeItem is one notice the place wrote (public_site_notice).
+type NoticeItem struct {
+	ID          string
+	Title, Text string
+	Image       string // its photo, as SectionImage.URL; "" = none
+	From, Until string // the days it shows, "2026-12-30"
 }
 
 // ArticleItem holds one published editorial article or news entry.
@@ -90,6 +105,8 @@ type Snapshot struct {
 	Team        []PersonItem
 	Hours       []HoursItem
 	Holidays    []HolidayItem
+	Notices     []NoticeItem
+	Today       string // the day the page is drawn, "2026-12-30": what is over is left out
 	Articles    []ArticleItem
 	Templates   []SectionTemplate // open section templates registered via Module.WithTemplates (in-memory only)
 	// ThemeURL is where the live page links its brand colours (Module.WithTheme, served by MountPublicSite). Empty
@@ -183,6 +200,25 @@ func (m *Module) buildSnapshot(imageURL func(id string) string) (Snapshot, error
 			snap.Images = append(snap.Images, SectionImage{SectionID: img.SectionId, URL: imageURL(img.Id)})
 		}
 	})
+
+	snap.Notices = nil
+	if err := m.StoreNotice().ReadAll(func() model.Model { return &Notice{} }, crud.Query{Limit: maxPublicRowsPerEntity}, func(row model.Model) {
+		n := row.(*Notice)
+		snap.Notices = append(snap.Notices, NoticeItem{ID: n.Id, Title: n.Title, Text: n.Message, From: n.ShowFrom, Until: n.ShowUntil})
+	}); err != nil {
+		return Snapshot{}, err
+	}
+	if err := m.StoreNoticeImage().ReadAll(func() model.Model { return &NoticeImage{} }, crud.Query{Limit: maxImages}, func(row model.Model) {
+		img := row.(*NoticeImage)
+		for i := range snap.Notices {
+			if snap.Notices[i].ID == img.NoticeId && snap.Notices[i].Image == "" {
+				snap.Notices[i].Image = imageURL(img.Id)
+			}
+		}
+	}); err != nil {
+		return Snapshot{}, err
+	}
+	snap.Today = time.MachineZone().Date(time.NowUnix())
 
 	snap.Sprite = m.sprite
 	snap.BusinessType = m.businessType
