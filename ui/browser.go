@@ -2,6 +2,9 @@ package ui
 
 import (
 	"webtyp.com/crud"
+	"webtyp.com/dom"
+	"webtyp.com/events"
+	"webtyp.com/fmt"
 	"webtyp.com/icons/globe"
 	"webtyp.com/lang"
 	"webtyp.com/model"
@@ -12,7 +15,7 @@ import (
 )
 
 // publishButton publishes the site now, from this copy of the app: it writes publish_requested_at and the server's
-// Update rule publishes, then saves where the site went in last_publication (shown on the form).
+// Update rule publishes, clears pending changes and saves where the site went in last_publication.
 var publishButton = view.ChosenButton{
 	Operation:    router.Operation{Module: publicsite.ModelName, Entity: publicsite.SettingsModel.Name, Action: model.Update},
 	Label:        textPublish,
@@ -27,63 +30,69 @@ var publishButton = view.ChosenButton{
 	},
 }
 
-// Screens declares the public website screens of an app: the live preview (PreviewID), drawn by the server with
-// the app's real data, then site settings and sections. The preview reloads whenever a save of settings, sections or
-// photos is confirmed, and each time its screen opens (data of other modules may have changed meanwhile).
+// Screens declares the single «Website» screen of an app: full-screen live DOM preview (reading public module data
+// from /site/snapshot.json and settings/sections/photos through RPC) with a floating collapsible editor drawer on the
+// right for sections, site settings and publishing.
 func Screens(d view.BrowserDeps) []view.Screen {
-	settings, sections, photos := settingsView(d.Caller), sectionsView(d.Caller), photosView(d.Caller)
-	live := NewLivePreview()
-	settings.OnChange(live.Activate)
-	sections.OnChange(live.Activate)
-	photos.OnChange(live.Activate)
-	preview := view.Screen{
-		ID:          PreviewID,
-		Label:       PreviewLabel,
-		Icon:        globe.Ref.ID(),
-		Help:        descPreview,
-		Permission:  model.ResourceOf(&publicsite.SettingsModel),
-		PrimaryCard: live,
-	}
-	return append([]view.Screen{preview}, adminScreens(settings, sections)...)
+	return ScreensWithPreview(d, nil)
 }
 
-// ScreensWithPreview includes the live website preview screen first, followed by Settings and Sections.
-// The preview redraws whenever a save of either screen is confirmed: reading only when the screen opens
-// raced the save still in flight and showed the old text (PreviewView.Activate ran before the update landed).
-func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot) []view.Screen {
-	settings, sections, photos := settingsView(d.Caller), sectionsView(d.Caller), photosView(d.Caller)
+// ScreensWithTemplates returns a Screens factory that also registers open SectionTemplates from other modules in
+// «Section type» and the live preview.
+func ScreensWithTemplates(templates ...publicsite.SectionTemplate) func(view.BrowserDeps) []view.Screen {
+	return func(d view.BrowserDeps) []view.Screen {
+		return ScreensWithPreview(d, nil, templates...)
+	}
+}
+
+// ScreensWithPreview builds the same single «Website» screen using baseSnap for standalone demos (when nil, PreviewView
+// loads /site/snapshot.json from the running server).
+func ScreensWithPreview(d view.BrowserDeps, baseSnap func() publicsite.Snapshot, templates ...publicsite.SectionTemplate) []view.Screen {
+	settings, sections, photos := settingsView(d.Caller), sectionsView(d.Caller, templates...), photosView(d.Caller)
+	drawerOpen := dom.NewBool(false)
 	pv := NewPreviewView(d.Caller, photos.(view.FileReader), baseSnap)
+	pv.attachDrawer(drawerOpen)
+	pv.attachTemplates(templates)
+	pending := wirePending(d, settings, sections, photos)
+	pv.attachPending(pending)
 	settings.OnChange(pv.Activate)
 	sections.OnChange(pv.Activate)
 	photos.OnChange(pv.Activate)
-	preview := view.Screen{
-		ID:          PreviewID,
-		Label:       PreviewLabel,
-		Icon:        globe.Ref.ID(),
-		Help:        descPreview,
-		Permission:  model.ResourceOf(&publicsite.SettingsModel),
-		PrimaryCard: pv,
-	}
-	return append([]view.Screen{preview}, adminScreens(settings, sections)...)
-}
 
-func adminScreens(settings, sections view.Presenter) []view.Screen {
 	return []view.Screen{
 		{
-			ID:         SettingsID,
-			Label:      SettingsLabel,
+			ID:         SiteID,
+			Label:      SiteLabel,
 			Icon:       globe.Ref.ID(),
 			Permission: model.ResourceOf(&publicsite.SettingsModel),
-			Presenter:  settings,
-		},
-		{
-			ID:         SectionsID,
-			Label:      SectionsLabel,
-			Icon:       globe.Ref.ID(),
-			Permission: model.ResourceOf(&publicsite.SectionModel),
 			Presenter:  sections,
+			FloatingOver: &view.FloatingStage{
+				Stage:     pv,
+				TabLabel:  textEdit,
+				MainLabel: SectionsLabel,
+				Open:      drawerOpen,
+				Companion: &view.FloatingCompanion{
+					Label:     SettingsLabel,
+					Presenter: settings,
+				},
+				OnReady: pv.SetSelectSection,
+			},
 		},
 	}
+}
+
+func wirePending(d view.BrowserDeps, settings, sections, photos view.Presenter) *pendingTracker {
+	tracker := newPendingTracker(d.Caller)
+	settings.OnChange(tracker.Refresh)
+	sections.OnChange(tracker.Refresh)
+	photos.OnChange(tracker.Refresh)
+	if d.Notices != nil {
+		d.Notices.Subscribe(crud.EntityChangedTopic(publicsite.PendingChangeModel.Name), func(events.Event) {
+			tracker.Refresh()
+		})
+	}
+	tracker.Refresh()
+	return tracker
 }
 
 func settingsView(caller router.Caller) view.Presenter {
@@ -93,11 +102,17 @@ func settingsView(caller router.Caller) view.Presenter {
 		view.WithButtonForChosen(publishButton))
 }
 
-func sectionsView(caller router.Caller) view.Presenter {
+func sectionsView(caller router.Caller, templates ...publicsite.SectionTemplate) view.Presenter {
+	opts := append([]fmt.KeyValue(nil), sectionTemplates...)
+	for _, t := range templates {
+		if t != nil && t.SectionKind() != "" {
+			opts = append(opts, fmt.KeyValue{Key: t.SectionKind(), Value: string(t.SectionLabel())})
+		}
+	}
 	l := view.NewCallerLister(caller, view.Ops{Module: publicsite.ModelName, Page: view.Page{First: view.All}},
 		func() model.TableSlice { return &publicsite.SectionList{} })
-	return view.New(l, &publicsite.Section{}, view.WithTitle(lang.Translate(SectionsLabel).String()), view.WithDescription(descSections),
-		view.WithOptions(publicsite.Section_.Kind, sectionTemplates...))
+	return view.New(l, &publicsite.Section{}, view.WithTitle(lang.Translate(SiteLabel).String()), view.WithDescription(descSite),
+		view.WithOptions(publicsite.Section_.Kind, opts...))
 }
 
 // photosView is the section photos: the preview reads their bytes through it and redraws when one is added or

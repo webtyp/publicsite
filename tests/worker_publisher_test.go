@@ -69,6 +69,10 @@ func (f *fakeWorkerHost) start(t *testing.T) *httptest.Server {
 			answer(w, `{}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/zones":
 			answer(w, `[{"id":"z","name":"`+r.URL.Query().Get("name")+`"}]`)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/settings/always_use_https"):
+			answer(w, `{"value":"on"}`)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/settings/min_tls_version"):
+			answer(w, `{"value":"1.2"}`)
 		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/workers/domains"):
 			var d map[string]string
 			_ = json.NewDecoder(r.Body).Decode(&d)

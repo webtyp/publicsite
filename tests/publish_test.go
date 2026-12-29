@@ -4,7 +4,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"webtyp.com/crud"
 	"webtyp.com/events"
@@ -15,29 +14,20 @@ import (
 	"webtyp.com/storage/mem"
 )
 
-// spyPublisher records what it was asked to publish. hold, when set, keeps each publish waiting until it receives a
-// value, and published gets one value per finished publish.
+// spyPublisher records what it was asked to publish.
 type spyPublisher struct {
-	mu        sync.Mutex
-	calls     int
-	files     []publicsite.Artifact
-	message   string
-	hold      chan struct{}
-	published chan struct{}
+	mu      sync.Mutex
+	calls   int
+	files   []publicsite.Artifact
+	message string
 }
 
 func (s *spyPublisher) Publish(files []publicsite.Artifact, message string) (publicsite.Publication, error) {
-	if s.hold != nil {
-		<-s.hold
-	}
 	s.mu.Lock()
 	s.calls++
 	s.files = files
 	s.message = message
 	s.mu.Unlock()
-	if s.published != nil {
-		s.published <- struct{}{}
-	}
 	return publicsite.Publication{Destination: "acme.example", PublishedFrom: "office"}, nil
 }
 
@@ -47,14 +37,20 @@ func (s *spyPublisher) callCount() int {
 	return s.calls
 }
 
-// waitPublished waits for one finished publish, failing the test after a few seconds.
-func waitPublished(t *testing.T, spy *spyPublisher) {
+func readPendingChanges(t *testing.T, m *publicsite.Module) publicsite.PendingChangeList {
 	t.Helper()
-	select {
-	case <-spy.published:
-	case <-time.After(5 * time.Second):
-		t.Fatal("no publish finished")
+	var list publicsite.PendingChangeList
+	var err error
+	crud.LoopbackActingAs(nil, "u1", m).Call(
+		op(publicsite.PendingChangeModel.Name, model.Read),
+		&crud.ReadArgs{Limit: 100},
+		&list,
+		func(e error) { err = e },
+	)
+	if err != nil {
+		t.Fatalf("read pending changes: %v", err)
 	}
+	return list
 }
 
 func TestBuildArtifacts_EmitsAllFiles(t *testing.T) {
@@ -122,7 +118,7 @@ func TestPublishNow_RespectsIsPublishedFlag(t *testing.T) {
 
 func TestWatchPublicModules_ReactsOnlyToPublicEntities(t *testing.T) {
 	m := newModule(t, orm.New(mem.New()), "tenant-1", &counterIDs{})
-	spy := &spyPublisher{published: make(chan struct{}, 4)}
+	spy := &spyPublisher{}
 	m.WithPublisher(spy, func() string { return "css" })
 
 	c := crud.LoopbackActingAs(nil, "u1", m)
@@ -145,53 +141,104 @@ func TestWatchPublicModules_ReactsOnlyToPublicEntities(t *testing.T) {
 	}
 	m.WatchPublicModules(broker, sampleMod)
 
-	// Private entity change must NOT trigger publish.
+	// Private entity change must NOT record a pending change or publish.
 	broker.Publish(events.Event{Topic: crud.Topic("catalog", "internal_cost", model.Update)})
-
-	// Public entity change MUST trigger publish.
-	broker.Publish(events.Event{Topic: crud.Topic("catalog", "service", model.Update)})
-	waitPublished(t, spy)
-	if n := spy.callCount(); n != 1 {
-		t.Fatalf("expected 1 publish call, only for the public entity change, got %d", n)
+	if pending := readPendingChanges(t, m); len(pending) != 0 {
+		t.Fatalf("expected 0 pending changes for private entity, got %d", len(pending))
 	}
-	if pub, err := m.LastPublication(); err != nil || pub.PublishedFrom != "office" {
-		t.Fatalf("LastPublication = %+v, %v", pub, err)
+
+	// Public entity change records a pending change with actor, kind and section, and NEVER auto-publishes.
+	broker.Publish(events.Event{
+		Topic: crud.Topic("catalog", "service", model.Create),
+		Payload: &crud.Change{
+			Record: &publicsite.Section{Id: "svc-1", Title: "Cardiología", Kind: publicsite.SectionServices},
+			UserID: "admin-1",
+		},
+	})
+	if n := spy.callCount(); n != 0 {
+		t.Fatalf("expected 0 auto-publish calls, got %d", n)
+	}
+	pending := readPendingChanges(t, m)
+	if len(pending) != 1 {
+		t.Fatalf("expected 1 pending change, got %d", len(pending))
+	}
+	got := pending[0]
+	if got.ModuleName != "catalog" || got.EntityName != "service" || got.SectionKind != publicsite.SectionServices ||
+		got.RecordId != "svc-1" || got.RecordLabel != "Cardiología" || got.ChangeKind != publicsite.ChangeAdded ||
+		got.ChangedBy != "admin-1" || got.ChangedAt == 0 {
+		t.Fatalf("unexpected pending change: %+v", got)
 	}
 }
 
-// A burst of public changes publishes the site twice at most: once for the first change, and once more for every
-// change that arrived while that publish ran.
-func TestWatchPublicModules_ABurstOfChangesPublishesOnceMore(t *testing.T) {
+func TestWatchPublicModules_RecordsImageAndClearsOnPublish(t *testing.T) {
 	m := newModule(t, orm.New(mem.New()), "tenant-1", &counterIDs{})
-	spy := &spyPublisher{hold: make(chan struct{}), published: make(chan struct{}, 4)}
+	spy := &spyPublisher{}
 	m.WithPublisher(spy, func() string { return "css" })
+
 	c := crud.LoopbackActingAs(nil, "u1", m)
 	var out publicsite.Settings
 	c.Call(op("public_site_settings", model.Create), &crud.CreateArgs{
 		Records: []model.Model{&publicsite.Settings{Domain: "acme.example", Theme: publicsite.ThemeLanding, IsPublished: true}},
 	}, &out, func(error) {})
 
-	broker := &inprocess.Broker{}
-	m.WatchPublicModules(broker, model.ModuleDefinition{
-		Name: "catalog", Entities: []model.Definition{{Name: "service", PublicKind: model.PublicService}},
-	})
-	topic := crud.Topic("catalog", "service", model.Update)
-	broker.Publish(events.Event{Topic: topic}) // starts a publish, held by the spy
-	broker.Publish(events.Event{Topic: topic}) // arrive while it runs
-	broker.Publish(events.Event{Topic: topic})
-	broker.Publish(events.Event{Topic: topic})
-	spy.hold <- struct{}{}
-	waitPublished(t, spy)
-	spy.hold <- struct{}{}
-	waitPublished(t, spy)
+	var sec publicsite.Section
+	c.Call(op(publicsite.SectionModel.Name, model.Create), &crud.CreateArgs{
+		Records: []model.Model{&publicsite.Section{Kind: publicsite.SectionAbout, Title: "Historia", IsVisible: true}},
+	}, &sec, func(error) {})
 
-	select {
-	case spy.hold <- struct{}{}:
-		t.Fatal("a third publish started: the burst should publish twice")
-	case <-time.After(200 * time.Millisecond):
+	broker := &inprocess.Broker{}
+	m.WatchPublicModules(broker)
+
+	// Adding a photo to About records a pending change mapped to SectionAbout.
+	broker.Publish(events.Event{
+		Topic: crud.Topic(publicsite.ModelName, publicsite.ImageModel.Name, model.Create),
+		Payload: &crud.Change{
+			Record: &publicsite.Image{Id: "img-1", SectionId: sec.Id},
+			UserID: "editor-2",
+		},
+	})
+	// Publish-only update to Settings must NOT record a pending change.
+	broker.Publish(events.Event{
+		Topic: crud.Topic(publicsite.ModelName, publicsite.SettingsModel.Name, model.Update),
+		Payload: &crud.Change{
+			Record: &publicsite.Settings{Id: out.Id, PublishRequestedAt: 123},
+			Fields: []string{publicsite.Settings_.PublishRequestedAt},
+			UserID: "editor-2",
+		},
+	})
+
+	pending := readPendingChanges(t, m)
+	if len(pending) != 1 || pending[0].EntityName != publicsite.ImageModel.Name || pending[0].SectionKind != publicsite.SectionAbout {
+		t.Fatalf("expected 1 image pending change for about section, got %+v", pending)
 	}
-	if n := spy.callCount(); n != 2 {
-		t.Fatalf("publishes = %d, want 2", n)
+
+	if _, err := m.PublishNow("manual"); err != nil {
+		t.Fatalf("PublishNow: %v", err)
+	}
+	if remaining := readPendingChanges(t, m); len(remaining) != 0 {
+		t.Fatalf("expected 0 pending changes after publish, got %d", len(remaining))
+	}
+}
+
+func TestSectionBody_AcceptsMarkdownSyntax(t *testing.T) {
+	m := newModule(t, orm.New(mem.New()), "tenant-1", &counterIDs{})
+	c := crud.LoopbackActingAs(nil, "u1", m)
+	body := "## ¿Quiénes somos?\n\n**Atención** con *cercanía*:\n- [Reserva en línea](https://reservas.example/agendar?s=1&t=2)\n- ¡Te esperamos!"
+	var out publicsite.Section
+	var err error
+	c.Call(op(publicsite.SectionModel.Name, model.Create), &crud.CreateArgs{
+		Records: []model.Model{&publicsite.Section{
+			Kind:      publicsite.SectionAbout,
+			Title:     "Historia",
+			Body:      body,
+			IsVisible: true,
+		}},
+	}, &out, func(e error) { err = e })
+	if err != nil {
+		t.Fatalf("section create with markdown body failed: %v", err)
+	}
+	if out.Body != body {
+		t.Fatalf("saved body mismatch: got %q, want %q", out.Body, body)
 	}
 }
 

@@ -156,3 +156,32 @@ func TestSectionPhotos_ListOnlyTheirOwn(t *testing.T) {
 		t.Fatalf("an unfiltered read returned %d photos, want 3", got)
 	}
 }
+
+func TestRenderLanding_RendersMarkdownBodySafely(t *testing.T) {
+	snap := publicsite.Snapshot{
+		Brand: publicsite.BrandInfo{Name: "Clínica Demo"},
+		Sections: []publicsite.Section{
+			{
+				Id:        "sec-about",
+				Kind:      publicsite.SectionAbout,
+				Title:     "Historia",
+				Body:      "Texto **fuerte** y *suave*.\n\n- [Reservar](https://reservas.example)\n- [No](javascript:alert(1))\n- <script>alert(1)</script>",
+				IsVisible: true,
+			},
+		},
+	}
+	htmlOut := publicsite.SiteHTML(snap)
+	for _, want := range []string{
+		"<strong>fuerte</strong>",
+		"<em>suave</em>",
+		"<a href='https://reservas.example'>Reservar</a>",
+		"&lt;script&gt;alert(1)&lt;/script&gt;",
+	} {
+		if !strings.Contains(htmlOut, want) {
+			t.Errorf("expected %q in rendered site HTML", want)
+		}
+	}
+	if strings.Contains(htmlOut, "javascript:") || strings.Contains(htmlOut, "<script>alert") {
+		t.Fatalf("unsafe markdown leaked into HTML")
+	}
+}

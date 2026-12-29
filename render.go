@@ -7,6 +7,7 @@ import (
 	"webtyp.com/html"
 	"webtyp.com/input"
 	"webtyp.com/layout/landing"
+	"webtyp.com/markdowntext"
 )
 
 // homeLabel is the menu entry of the hero section: the top of the page.
@@ -16,6 +17,12 @@ const homeLabel = "Inicio"
 // position order, each drawn by the template of its kind (sectionFor); a data section with nothing to show (no team,
 // no hours) is left out instead of drawn empty.
 func RenderLanding(snap Snapshot) *landing.Page {
+	return RenderLandingWithClick(snap, nil)
+}
+
+// RenderLandingWithClick builds the same landing Page as RenderLanding and, when onSection is non-nil, attaches a
+// click-to-edit handler to every content section band.
+func RenderLandingWithClick(snap Snapshot, onSection func(Section)) *landing.Page {
 	brandName := snap.Brand.Name
 	if brandName == "" {
 		brandName = snap.Settings.Domain
@@ -58,7 +65,12 @@ func RenderLanding(snap Snapshot) *landing.Page {
 			label = homeLabel
 		}
 		menu = append(menu, landing.Link{Label: label, Href: "#" + anchors[i]})
-		body = append(body, sectionFor(sec, snap, contact, brandName, heroAction(shown, anchors, i)).At(anchors[i]))
+		sectionEl := sectionFor(sec, snap, contact, brandName, heroAction(shown, anchors, i)).At(anchors[i])
+		if onSection != nil {
+			clicked := sec
+			sectionEl.OnClick(func() { onSection(clicked) })
+		}
+		body = append(body, sectionEl)
 	}
 
 	var sections []*landing.Section
@@ -103,6 +115,9 @@ func RenderLanding(snap Snapshot) *landing.Page {
 
 // hasContent reports whether sec has something to draw: a data section whose data is empty is left out.
 func hasContent(sec Section, snap Snapshot, contact landing.Contact) bool {
+	if tmpl := templateFor(snap.Templates, sec.Kind); tmpl != nil {
+		return tmpl.HasContent(sec, snap)
+	}
 	switch sec.Kind {
 	case SectionServices:
 		return len(snap.Specialties) > 0 || len(snap.Services) > 0
@@ -148,10 +163,10 @@ func heroAction(shown []Section, anchors []string, i int) []landing.Link {
 
 // sectionFor draws sec with the landing template of its kind.
 func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName string, ctas []landing.Link) *landing.Section {
-	var paragraphs []string
-	if sec.Body != "" {
-		paragraphs = append(paragraphs, sec.Body)
+	if tmpl := templateFor(snap.Templates, sec.Kind); tmpl != nil {
+		return tmpl.DrawSection(sec, snap)
 	}
+	blocks := markdowntext.Elements(sec.Body)
 	images := snap.ImagesOf(sec.Id)
 
 	switch sec.Kind {
@@ -170,7 +185,7 @@ func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName s
 		if len(images) > 0 {
 			first = images[0]
 		}
-		return landing.SplitLed(sec.Title, sec.Subtitle, first, paragraphs...)
+		return landing.SplitLed(sec.Title, sec.Subtitle, first, blocks...)
 	case SectionServices:
 		return landing.CardsLed(sec.Title, sec.Subtitle, serviceCards(snap)...)
 	case SectionTeam:
@@ -186,7 +201,7 @@ func sectionFor(sec Section, snap Snapshot, contact landing.Contact, brandName s
 		}
 		return landing.HoursLed(sec.Title, sec.Subtitle, contact, schedules...)
 	default: // SectionCustom: the rules accept no other kind
-		return landing.SplitLed(sec.Title, sec.Subtitle, "", paragraphs...)
+		return landing.SplitLed(sec.Title, sec.Subtitle, "", blocks...)
 	}
 }
 
@@ -223,6 +238,37 @@ func SiteHTML(snap Snapshot) string {
 	// The sprite is the app's own build output (siteassets.Sprite), never data from a request or the database.
 	sprite := html.Div().Raw(dom.Trust(snap.Sprite))
 	return html.DocumentString(page.Doc, sprite, page.Render())
+}
+
+// PageHTML wraps one extra PublicPage declared by a SectionTemplate in a complete HTML5 document sharing the site's
+// stylesheet, theme, script and favicon.
+func PageHTML(snap Snapshot, page PublicPage) string {
+	brandName := snap.Brand.Name
+	if brandName == "" {
+		brandName = snap.Settings.Domain
+	}
+	title := page.Title
+	if brandName != "" {
+		if title != "" {
+			title += " · " + brandName
+		} else {
+			title = brandName
+		}
+	}
+	doc := html.DocumentOptions{
+		Lang:        "es",
+		Title:       title,
+		Description: page.Description,
+		CSSURL:      "/style.css",
+		ThemeURL:    snap.ThemeURL,
+		JSURL:       snap.ScriptURL,
+		FaviconURL:  snap.Brand.LogoURL,
+	}
+	if snap.Sprite == "" {
+		return html.DocumentString(doc, page.Body)
+	}
+	sprite := html.Div().Raw(dom.Trust(snap.Sprite))
+	return html.DocumentString(doc, sprite, page.Body)
 }
 
 // JSONLD produces a schema.org JSON-LD document from the public Snapshot.

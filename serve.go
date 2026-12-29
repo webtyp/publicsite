@@ -2,6 +2,7 @@ package publicsite
 
 import (
 	"webtyp.com/crud"
+	"webtyp.com/json"
 	"webtyp.com/model"
 	"webtyp.com/router"
 	"webtyp.com/router/security"
@@ -106,6 +107,22 @@ func (m *Module) MountPublicSite(r router.Router) {
 		ctx.SetHeader("Content-Type", "application/ld+json; charset=utf-8")
 		ctx.WriteStatus(200)
 		_, _ = ctx.Write([]byte(JSONLD(snap)))
+	})
+
+	r.PublicAsset(PublicSitePrefix+"/snapshot.json", func(ctx router.Context) {
+		snap, err := m.BuildSnapshot()
+		if err != nil {
+			ctx.WriteStatus(500)
+			return
+		}
+		var out []byte
+		if err := json.Encode(&snap, &out); err != nil {
+			ctx.WriteStatus(500)
+			return
+		}
+		ctx.SetHeader("Content-Type", "application/json; charset=utf-8")
+		ctx.WriteStatus(200)
+		_, _ = ctx.Write(out)
 	})
 }
 

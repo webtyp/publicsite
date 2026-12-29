@@ -15,11 +15,10 @@ type Artifact struct {
 	Content []byte
 }
 
-// Log lines of a publish triggered by a change of public data.
+// Log lines of a publish attempt.
 const (
-	msgPublished      = "publicsite: site published to"
-	errPublishFailed  = "publicsite: site not published:"
-	errStatusNotSaved = "publicsite: site published but its status was not saved:"
+	msgPublished     = "publicsite: site published to"
+	errPublishFailed = "publicsite: site not published:"
 )
 
 // reasonPublishPressed is the message of a publish the person asked for with Publish on the settings screen.
@@ -53,7 +52,8 @@ func (m *Module) WithPublisher(pub SitePublisher, stylesheet func() string) *Mod
 	return m
 }
 
-// BuildArtifacts generates all static files of the public website from snap and the compiled stylesheet.
+// BuildArtifacts generates all static files of the public website from snap and the compiled stylesheet, including any
+// extra static pages declared by registered SectionTemplates.
 func BuildArtifacts(snap Snapshot, stylesheet string) []Artifact {
 	files := []Artifact{
 		{Path: "index.html", Content: []byte(SiteHTML(snap))},
@@ -62,6 +62,17 @@ func BuildArtifacts(snap Snapshot, stylesheet string) []Artifact {
 	}
 	if stylesheet != "" {
 		files = append(files, Artifact{Path: "style.css", Content: []byte(stylesheet)})
+	}
+	for _, tmpl := range snap.Templates {
+		if tmpl == nil {
+			continue
+		}
+		for _, page := range tmpl.Pages(snap) {
+			if page.Path == "" || page.Body == nil {
+				continue
+			}
+			files = append(files, Artifact{Path: page.Path, Content: []byte(PageHTML(snap, page))})
+		}
 	}
 	return files
 }
@@ -133,7 +144,16 @@ func (m *Module) PublishNow(reason string) (Publication, error) {
 	default:
 		snap.Brand.LogoURL = "" // the static site has none of the app's routes: no logo rather than a broken one
 	}
-	return m.publisher.Publish(append(BuildArtifacts(snap, cssText), files...), reason)
+	pub, err := m.publisher.Publish(append(BuildArtifacts(snap, cssText), files...), reason)
+	if err != nil {
+		return pub, err
+	}
+	if pub.Destination != "" {
+		if clearErr := m.clearPendingChanges(); clearErr != nil && m.log != nil {
+			m.log(errPendingNotCleared, clearErr)
+		}
+	}
+	return pub, nil
 }
 
 // WithLog reports, through log, each publish a change of public data triggers: where the site went, or why it did
@@ -152,63 +172,35 @@ func (m *Module) LastPublication() (Publication, error) {
 	return m.lastPublication, m.lastPublishErr
 }
 
-// publishSoon publishes once for a burst of changes: a change that arrives while a publish runs asks for one more
-// publish after it, never one per change.
-func (m *Module) publishSoon(reason string) {
-	m.publishing.Lock()
-	if m.publishRunning {
-		m.publishAgain = true
-		m.publishing.Unlock()
-		return
-	}
-	m.publishRunning = true
-	m.publishing.Unlock()
-	go func() {
-		for {
-			pub, err := m.PublishNow(reason)
-			m.remember(pub, err)
-			if err == nil && pub.Destination != "" {
-				m.saveLastPublication(pub)
-			}
-			m.publishing.Lock()
-			if !m.publishAgain {
-				m.publishRunning = false
-				m.publishing.Unlock()
-				return
-			}
-			m.publishAgain = false
-			m.publishing.Unlock()
-		}
-	}()
-}
-
-// WatchPublicModules subscribes to crud change events for publicsite's own tables and every entity in modules
-// that explicitly declares PublicKind != model.PublicNone. Private entities are never watched.
+// WatchPublicModules subscribes to crud change events for publicsite's own tables (settings, sections, photos) and
+// every entity in modules that explicitly declares PublicKind != model.PublicNone. Each change is stored as a pending
+// change row in public_site_pending_change until the user publishes the site; private entities are never watched.
 func (m *Module) WatchPublicModules(sub events.Subscriber, modules ...model.ModuleDefinition) {
 	if sub == nil {
 		return
 	}
 	actions := [...]model.Action{model.Create, model.Update, model.Delete}
-	watchEntity := func(modName, entityName string) {
+	watchEntity := func(modName, entityName string, pubKind model.PublicKind) {
 		for _, a := range actions {
 			topic := crud.Topic(modName, entityName, a)
 			if topic == "" {
 				continue
 			}
-			t := topic
-			sub.Subscribe(t, func(events.Event) {
-				m.publishSoon("publicsite: " + t)
+			act := a
+			sub.Subscribe(topic, func(e events.Event) {
+				m.recordPendingChange(modName, entityName, pubKind, act, e)
 			})
 		}
 	}
 
-	watchEntity(Definition.Name, SettingsModel.Name)
-	watchEntity(Definition.Name, SectionModel.Name)
+	watchEntity(Definition.Name, SettingsModel.Name, model.PublicNone)
+	watchEntity(Definition.Name, SectionModel.Name, model.PublicNone)
+	watchEntity(Definition.Name, ImageModel.Name, model.PublicNone)
 
 	for _, mod := range modules {
 		for _, ent := range mod.Entities {
 			if ent.PublicKind != model.PublicNone {
-				watchEntity(mod.Name, ent.Name)
+				watchEntity(mod.Name, ent.Name, ent.PublicKind)
 			}
 		}
 	}
@@ -220,21 +212,6 @@ func (m *Module) remember(pub Publication, err error) {
 	m.publishing.Lock()
 	m.lastPublication, m.lastPublishErr = pub, err
 	m.publishing.Unlock()
-}
-
-// saveLastPublication writes last_publication after a publish a change of data triggered. It writes through the
-// module's store, which announces nothing, so the write never triggers another publish.
-func (m *Module) saveLastPublication(pub Publication) {
-	store := m.StoreSettings()
-	var settings *Settings
-	err := store.ReadAll(func() model.Model { return &Settings{} }, crud.Query{Limit: 1}, func(r model.Model) { settings = r.(*Settings) })
-	if err == nil && settings != nil {
-		settings.LastPublication = pub.summary(time.NowUnix())
-		err = store.UpdateFields(settings, settings.Id, []string{Settings_.LastPublication})
-	}
-	if err != nil && m.log != nil {
-		m.log(errStatusNotSaved, err)
-	}
 }
 
 // report logs the outcome of a publish when the module has a log.

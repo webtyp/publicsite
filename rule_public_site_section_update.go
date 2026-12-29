@@ -6,7 +6,7 @@ import "webtyp.com/crud"
 // of the record, and the stored one is already valid.
 func (s *Section) Update(a crud.CurrentUser, tx crud.Tx, prev *Section, changed []string, m *Module) (crud.RuleAnswer, error) {
 	for _, f := range changed {
-		if f == Section_.Kind && !validSectionKind(s.Kind) {
+		if f == Section_.Kind && !m.validSectionKind(s.Kind) {
 			return crud.RuleAnswer{}, ErrInvalidSectionKind
 		}
 	}

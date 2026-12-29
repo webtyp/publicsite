@@ -19,7 +19,27 @@ const (
 	SectionTeam     = "team"     // cards of the public team (from Source)
 	SectionHours    = "hours"    // opening hours and contact details (from Source)
 	SectionCustom   = "custom"   // free text block
+	SectionSettings = "settings" // site-wide settings or organization profile
+	SectionArticles = "articles" // news or editorial posts
 )
+
+// Change kinds stored in PendingChange.ChangeKind.
+const (
+	ChangeAdded   = "added"
+	ChangeUpdated = "updated"
+	ChangeRemoved = "removed"
+)
+
+// markdownBody admits prose and the safe Markdown subset supported by webtyp/markdowntext.
+var markdownBody = model.Permitted{
+	Letters:   true,
+	Numbers:   true,
+	Tilde:     true,
+	Spaces:    true,
+	BreakLine: true,
+	Extra:     []rune{'.', ',', '-', '_', ':', ';', '(', ')', '[', ']', '*', '#', '/', '\\', '!', '?', '¡', '¿', '"', '\'', '=', '&', '@', '+', '$', '%', '|', '~'},
+	Maximum:   8000,
+}
 
 // hexColor admits a colour written as #RRGGBB and nothing else, so a value lands in the site's stylesheet as a colour
 // and never as CSS of its own.
@@ -53,7 +73,7 @@ var SettingsModel = model.Definition{
 			Permitted: hexColor},
 		{Name: "accent_color", Type: input.Text(), Label: "Accent color", Help: "Second color as #RRGGBB, blended with the brand color in gradients.", OmitEmpty: true,
 			Permitted: hexColor},
-		{Name: "is_published", Type: input.Checkbox(), Label: "Published", Help: "Turn on to generate and publish the public site when public data changes."},
+		{Name: "is_published", Type: input.Checkbox(), Label: "Published", Help: "Turn on to allow publishing the site."},
 		{Name: "publish_requested_at", Type: model.NanoTime(), OmitEmpty: true},
 		{Name: "last_publication", Type: input.Text(), Label: "Last publication", Help: "When the site last went out, from which copy of the app and to which address.", OmitEmpty: true, ServerOnly: true},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
@@ -81,9 +101,9 @@ var SectionModel = model.Definition{
 			Permitted: model.Permitted{Letters: true, Tilde: true, Numbers: true, Spaces: true, Extra: []rune{'.', ',', '-', '!', '?', ':', '(', ')'}, Minimum: 1, Maximum: 120}},
 		{Name: "subtitle", Type: input.Text(), Label: "Subtitle", OmitEmpty: true, Item: model.ItemDescription,
 			Permitted: model.Permitted{Letters: true, Tilde: true, Numbers: true, Spaces: true, Extra: []rune{'.', ',', '-', '!', '?', ':', '(', ')'}, Minimum: 1, Maximum: 200}},
-		{Name: "body", Type: input.Textarea(), Label: "Content", Help: "Optional text for about or custom sections.", OmitEmpty: true},
+		{Name: "body", Type: input.Textarea(), Label: "Content", Help: "Optional Markdown text for about or custom sections.", OmitEmpty: true, Permitted: markdownBody},
 		{Name: "position", Type: input.Number(), Label: "Order", Help: "Place of the section in the page: lower numbers go first.", OmitEmpty: true},
-		{Name: "is_visible", Type: input.Checkbox(), Label: "Visible", Help: "Show this section on the public website."},
+		{Name: "is_visible", Type: input.Checkbox(), Label: "Visible", Help: "Include this section on the site."},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
 	},
 }
@@ -110,12 +130,35 @@ var ImageModel = model.Definition{
 	},
 }
 
+// PendingChangeModel records each unpublished change in a public table (settings, sections, photos, or any module
+// entity declaring PublicKind). Rows are written by WatchPublicModules and cleared when Publish succeeds.
+var PendingChangeModel = model.Definition{
+	Name:    "public_site_pending_change",
+	Indexes: []model.Index{{Fields: []string{"tenant_id"}}},
+	Allow:   model.Read,
+	Rules: model.Rules{
+		Read: model.HaveNoBusinessRule,
+	},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
+		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
+		{Name: "module_name", Type: model.Text(), NotNull: true},
+		{Name: "entity_name", Type: model.Text(), NotNull: true},
+		{Name: "section_kind", Type: model.Text(), OmitEmpty: true},
+		{Name: "record_id", Type: model.Text(), OmitEmpty: true},
+		{Name: "record_label", Type: model.Text(), OmitEmpty: true, Item: model.ItemLabel},
+		{Name: "change_kind", Type: model.Text(), NotNull: true, Item: model.ItemBadge},
+		{Name: "changed_by", Type: model.Text(), OmitEmpty: true},
+		{Name: "changed_at", Type: model.NanoTime(), NotNull: true},
+	},
+}
+
 // Definition is the module declaration mounted by appkit.App.Modules.
 //
 //	appkit.App{Modules: []model.ModuleDefinition{publicsite.Definition /* , … */}}
 var Definition = model.ModuleDefinition{
 	Name:     "publicsite",
-	Entities: []model.Definition{SettingsModel, SectionModel, ImageModel},
+	Entities: []model.Definition{SettingsModel, SectionModel, ImageModel, PendingChangeModel},
 }
 
 // Domain errors.

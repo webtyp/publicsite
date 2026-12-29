@@ -14,6 +14,7 @@ type Module struct {
 	ids        model.IDGenerator
 	tenantID   string
 	source     Source
+	templates  []SectionTemplate
 	publisher  SitePublisher
 	stylesheet func() string
 	theme      func(primary, accent string) string
@@ -21,8 +22,6 @@ type Module struct {
 	script     string
 
 	publishing      sync.Mutex
-	publishRunning  bool
-	publishAgain    bool
 	lastPublication Publication
 	lastPublishErr  error
 	log             func(...any)
@@ -61,5 +60,10 @@ func (m *Module) StoreImage() crud.Store {
 
 // StoreSection returns the tenant-scoped store of public_site_section.
 func (m *Module) StoreSection() crud.Store {
+	return orm.TenantStore(m.db, m.tenantID, m.ids)
+}
+
+// StorePendingChange returns the tenant-scoped store of public_site_pending_change.
+func (m *Module) StorePendingChange() crud.Store {
 	return orm.TenantStore(m.db, m.tenantID, m.ids)
 }

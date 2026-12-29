@@ -1,5 +1,5 @@
-// Package ui is the browser side of webtyp.com/publicsite: the screens where an app previews and configures its
-// public website (domain, theme, SEO copy, publish toggle) and the ordered sections shown on the landing page.
+// Package ui is the browser side of webtyp.com/publicsite: a single «Website» screen pairing the live DOM preview
+// with a collapsible floating right-hand editor drawer (sections + site settings + publish).
 package ui
 
 import (
@@ -8,18 +8,17 @@ import (
 	"webtyp.com/publicsite"
 )
 
-// Screen identifiers for config.Browser.Menu.
+// Screen identifier for config.Browser.Menu.
 const (
-	PreviewID  = "publicsite.preview"
-	SettingsID = "publicsite.settings"
-	SectionsID = "publicsite.sections"
+	SiteID = "publicsite.site"
 )
 
-// Screen labels shown in the navigation menu.
+// Screen and drawer tab labels.
 const (
-	PreviewLabel  lang.Text = "Site preview"
-	SettingsLabel lang.Text = "Public site"
-	SectionsLabel lang.Text = "Site sections"
+	SiteLabel     lang.Text = "Website"
+	SettingsLabel lang.Text = "Site settings"
+	SectionsLabel lang.Text = "Sections"
+	textEdit      lang.Text = "Edit"
 )
 
 // sectionTemplates is what «Section type» offers: one entry per template publicsite draws (publicsite.SectionHero…).
@@ -42,15 +41,19 @@ const (
 	templateCustom   lang.Text = "Free text"
 )
 
-// Texts of the Publish button on the settings screen.
+// Texts of the Publish button, pending-changes strip, and click-to-edit external hint.
 const (
-	textPublish    lang.Text = "Publish"
-	textPublishing lang.Text = "Publishing the site…"
-	textPublished  lang.Text = "Site published"
+	textPublish           lang.Text = "Publish"
+	textPublishing        lang.Text = "Publishing the site…"
+	textPublished         lang.Text = "Site published"
+	textPendingChanges    lang.Text = "Unpublished changes"
+	textPendingAdded      lang.Text = "Added"
+	textPendingUpdated    lang.Text = "Updated"
+	textPendingRemoved    lang.Text = "Removed"
+	textManagedExternally lang.Text = "Items in this section come from their own module; here you can edit its heading and order."
 )
 
 const (
-	descPreview  lang.Text = "Live preview of the public website generated from your settings, sections and public module data."
-	descSettings lang.Text = "Domain, theme, SEO summary and publish state of the public website."
-	descSections lang.Text = "Sections shown on the public website and their display order."
+	descSite     lang.Text = "Preview, edit sections, review unpublished changes and publish the website."
+	descSettings lang.Text = "Domain, theme, SEO summary and publish state of the site."
 )

@@ -287,6 +287,99 @@ func (m *Image) SchemaExt() []model.FieldExt {
 	}
 }
 
+type PendingChange struct {
+	Id string
+	TenantId string
+	ModuleName string
+	EntityName string
+	SectionKind string
+	RecordId string
+	RecordLabel string
+	ChangeKind string
+	ChangedBy string
+	ChangedAt time.Nano
+}
+
+func (m *PendingChange) ModelName() string { return "public_site_pending_change" }
+
+func (m *PendingChange) Schema() []model.Field { return PendingChangeModel.Fields }
+
+func (m *PendingChange) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.ModuleName, &m.EntityName, &m.SectionKind, &m.RecordId, &m.RecordLabel, &m.ChangeKind, &m.ChangedBy, (*int64)(&m.ChangedAt)} }
+
+func (m *PendingChange) IsNil() bool { return m == nil }
+
+func (m *PendingChange) EncodeFields(w model.FieldWriter) {
+	if m.Id != "" { w.String("id", m.Id) }
+	w.String("tenant_id", m.TenantId)
+	w.String("module_name", m.ModuleName)
+	w.String("entity_name", m.EntityName)
+	if m.SectionKind != "" { w.String("section_kind", m.SectionKind) }
+	if m.RecordId != "" { w.String("record_id", m.RecordId) }
+	if m.RecordLabel != "" { w.String("record_label", m.RecordLabel) }
+	w.String("change_kind", m.ChangeKind)
+	if m.ChangedBy != "" { w.String("changed_by", m.ChangedBy) }
+	w.Int("changed_at", int64(m.ChangedAt))
+}
+
+func (m *PendingChange) DecodeFields(r model.FieldReader) {
+	if v, ok := r.String("id"); ok { m.Id = v }
+	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
+	if v, ok := r.String("module_name"); ok { m.ModuleName = v }
+	if v, ok := r.String("entity_name"); ok { m.EntityName = v }
+	if v, ok := r.String("section_kind"); ok { m.SectionKind = v }
+	if v, ok := r.String("record_id"); ok { m.RecordId = v }
+	if v, ok := r.String("record_label"); ok { m.RecordLabel = v }
+	if v, ok := r.String("change_kind"); ok { m.ChangeKind = v }
+	if v, ok := r.String("changed_by"); ok { m.ChangedBy = v }
+	if v, ok := r.Int("changed_at"); ok { m.ChangedAt = time.Nano(v) }
+}
+
+type PendingChangeList []*PendingChange
+
+func (s *PendingChangeList) Len() int             { return len(*s) }
+func (s *PendingChangeList) At(i int) model.Fielder { return (*s)[i] }
+func (s *PendingChangeList) Append() model.Fielder  { v := &PendingChange{}; *s = append(*s, v); return v }
+func (s *PendingChangeList) IsNil() bool          { return s == nil }
+func (s *PendingChangeList) EncodeFields(_ model.FieldWriter) {}
+func (s *PendingChangeList) DecodeFields(_ model.FieldReader) {}
+
+func (m *PendingChange) Validate(action byte) error {
+	return model.ValidateFields(action, m)
+}
+
+func (*PendingChange) Allow() model.Action     { return PendingChangeModel.Allow }
+func (*PendingChangeList) Allow() model.Action { return PendingChangeModel.Allow }
+
+func (m *PendingChange) Item() model.Item {
+	return model.Item{ID: m.Id, Label: m.RecordLabel, Badge: m.ChangeKind}
+}
+
+func (*PendingChange) Indexes() []model.Index { return PendingChangeModel.Indexes }
+
+var PendingChange_ = struct {
+	Id string
+	TenantId string
+	ModuleName string
+	EntityName string
+	SectionKind string
+	RecordId string
+	RecordLabel string
+	ChangeKind string
+	ChangedBy string
+	ChangedAt string
+}{
+	Id: "id",
+	TenantId: "tenant_id",
+	ModuleName: "module_name",
+	EntityName: "entity_name",
+	SectionKind: "section_kind",
+	RecordId: "record_id",
+	RecordLabel: "record_label",
+	ChangeKind: "change_kind",
+	ChangedBy: "changed_by",
+	ChangedAt: "changed_at",
+}
+
 // ModelName is the module identity: Definition.Name.
 const ModelName = "publicsite"
 
@@ -332,5 +425,12 @@ func (m *Module) MountOperations(reg crud.Registry) {
 		Search: func(a crud.CurrentUser, filter model.Model) ([]storage.Condition, error) {
 			return (&Image{}).Search(a, filter.(*Image), m)
 		},
+	})
+	reg.AddStoredEntity(crud.StoredEntity{
+		Model: &PendingChange{},
+		NewList: func() model.ModelSlice { return &PendingChangeList{} },
+		Store: m.StorePendingChange(),
+		Rules: PendingChangeModel.Rules,
+		MFA: PendingChangeModel.MFA,
 	})
 }

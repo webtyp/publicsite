@@ -55,6 +55,16 @@ type HolidayItem struct {
 	Name string
 }
 
+// ArticleItem holds one published editorial article or news entry.
+type ArticleItem struct {
+	Slug    string
+	Title   string
+	Summary string
+	Body    string
+	Image   string
+	Date    string
+}
+
 // SectionImage is one photo of a section, ready to show. URL is where the page being drawn reads it from: a route of
 // the live site (ImageURL), a blob: URL in the admin preview, or a file of the published static site.
 type SectionImage struct {
@@ -75,6 +85,8 @@ type Snapshot struct {
 	Team         []PersonItem
 	Hours        []HoursItem
 	Holidays     []HolidayItem
+	Articles     []ArticleItem
+	Templates    []SectionTemplate // open section templates registered via Module.WithTemplates (in-memory only)
 	PrimaryColor string // the site's brand colour as #RRGGBB (Settings.PrimaryColor); empty keeps the shared theme
 	AccentColor  string // the second brand colour as #RRGGBB (Settings.AccentColor)
 	// ThemeURL is where the live page links its brand colours (Module.WithTheme, served by MountPublicSite). Empty
@@ -174,6 +186,7 @@ func (m *Module) buildSnapshot(imageURL func(id string) string) (Snapshot, error
 		snap.AccentColor = settings.AccentColor
 	}
 	snap.Sprite = m.sprite
+	snap.Templates = m.templates
 	for i := range snap.Specialties {
 		snap.Specialties[i].Icon = TintIcon(snap.Specialties[i].Icon, snap.PrimaryColor)
 	}

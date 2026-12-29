@@ -18,11 +18,11 @@
 | Piece | File | Job |
 |---|---|---|
 | `Settings` (one record per organization, `OneRecordPerTenant`) | [definition.go](../definition.go) | domain, theme, colours, SEO text, `published`, `publish_requested_at`, `last_publication` (server only) |
-| `Section`, `Image` | [definition.go](../definition.go) | ordered sections of the landing (closed list of templates) and their photos |
+| `Section`, `Image`, `PendingChange` | [definition.go](../definition.go) | ordered sections of the landing, their photos, and unpublished changes awaiting Publish |
 | `RenderLanding`, `SiteHTML`, `JSONLD`, `LLMsTxt` | [render.go](../render.go) | drawing |
 | `PublishNow`, `WatchPublicModules`, `LastPublication` | [publish.go](../publish.go) | publishing |
 | `backend.WorkerPublisher` | [backend/worker_publisher.go](../backend/worker_publisher.go) | upload to a Cloudflare Worker with static assets |
-| screens | [ui/](../ui/module.go) | preview, «Public site», «Site sections» |
+| screen | [ui/](../ui/module.go) | single «Website» screen: full-screen live DOM preview + floating `SideDrawer` for sections, site settings and publish |
 
 ## 3. Flows
 
@@ -33,10 +33,7 @@ the result and saves `last_publication` («date · copy → address») in the sa
 person can read: no publisher in this copy (`ErrNoPublisher`), `published` is off (`ErrNotPublished`), or the
 destination's own refusal.
 
-**Publishing after a change.** `WatchPublicModules` subscribes to the crud events of the module's own tables and of
-every entity that declares `PublicKind`. A burst of changes publishes once (`publishSoon`: a change during a publish
-asks for one more after it). The result is saved in `last_publication` without publishing a new event. An entity that
-does not declare `PublicKind` is never watched, even if a `Source` reads it.
+**Pending changes instead of auto-publish.** `WatchPublicModules` subscribes to the crud events of `publicsite`'s own tables (`public_site_settings`, `public_site_section`, `public_site_image`) and of every entity that declares `PublicKind`. Each change is recorded as a row in `public_site_pending_change` (module, entity, section kind, record id/label, added/updated/removed, actor `crud.Change.UserID`, timestamp) and never publishes automatically. The UI shows a red menu badge (`countbadge.Error`) and a collapsible list of pending changes; pressing **Publish** delivers the site and clears all pending change rows. An entity that does not declare `PublicKind` is never watched, even if a `Source` reads it.
 
 **Who owns the site.** `WorkerPublisher` stores the name of the copy that published (`PUBLISHED_FROM`, a text binding
 of the Worker). Another copy gets `ErrSiteOwnedByAnotherCopy` unless its `TakesOverFrom` names the owner.

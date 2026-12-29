@@ -61,10 +61,22 @@ func storedSettings(t *testing.T, m *publicsite.Module) *publicsite.Settings {
 	return got
 }
 
-// Publish sends the site at once and the form then says when, from which copy and to which address it went.
+// Publish sends the site at once, clears pending changes and records when, from which copy and to which address it went.
 func TestPublishButton_PublishesAndSavesWhereTheSiteWent(t *testing.T) {
 	spy := &spyPublisher{}
 	m, c, s := settingsModule(t, spy, true)
+	pstore := m.StorePendingChange()
+	if err := pstore.Create(&publicsite.PendingChange{
+		Id:          pstore.NewID(),
+		ModuleName:  publicsite.ModelName,
+		EntityName:  publicsite.SectionModel.Name,
+		SectionKind: publicsite.SectionAbout,
+		RecordLabel: "Historia",
+		ChangeKind:  publicsite.ChangeUpdated,
+		ChangedAt:   1,
+	}); err != nil {
+		t.Fatalf("seed pending change: %v", err)
+	}
 	if err := pressPublish(c, s.Id); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
@@ -74,6 +86,9 @@ func TestPublishButton_PublishesAndSavesWhereTheSiteWent(t *testing.T) {
 	status := storedSettings(t, m).LastPublication
 	if !strings.Contains(status, "office") || !strings.HasSuffix(status, "→ acme.example") {
 		t.Fatalf("last_publication = %q, want the copy and the address", status)
+	}
+	if remaining := readPendingChanges(t, m); len(remaining) != 0 {
+		t.Fatalf("pending changes remaining after Publish = %d, want 0", len(remaining))
 	}
 }
 

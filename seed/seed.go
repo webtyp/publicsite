@@ -83,7 +83,7 @@ func demoPage() []demoSection {
 			photos: [][]byte{demoHero1, demoHero2}},
 		{section: publicsite.Section{Kind: publicsite.SectionAbout, Title: "Nuestra historia y compromiso",
 			Subtitle: "Más de 15 años acompañando a las familias con medicina de calidad y trato humano.",
-			Body:     "Combinamos tecnología diagnóstica moderna con un equipo clínico cercano. Cada horario, especialidad y profesional que ves en este sitio se actualiza automáticamente desde nuestro sistema interno."},
+			Body:     "Combinamos **tecnología diagnóstica moderna** con un equipo clínico *cercano*.\n\n- Atención presencial y continua\n- Especialidades y horarios actualizados desde nuestro sistema\n- [Ver especialidades](#services)"},
 			photos: [][]byte{demoAbout}},
 		{section: publicsite.Section{Kind: publicsite.SectionServices, Title: "Especialidades"}},
 		{section: publicsite.Section{Kind: publicsite.SectionTeam, Title: "Nuestro equipo"}},
