@@ -49,11 +49,11 @@ func TestClosedDays(t *testing.T) {
 }
 
 // Every reader of the site learns of a closed day: the visitor in the window and in the hours, search engines and
-// assistants in theirs. Without a reason, the site says its own text.
+// assistants in theirs, and when the place opens again.
 func TestClosedDay_IsSaidEverywhere(t *testing.T) {
 	snap := closedSite(publicsite.HolidayItem{Date: "2026-12-30"})
 	home := strings.ReplaceAll(publicsite.SiteHTML(snap), "'", `"`)
-	for _, want := range []string{"Ese día estará cerrado", "No atenderemos ese día.", "Miércoles 30 de diciembre: cerrado", ">Cerrado<", `href="#hours"`} {
+	for _, want := range []string{"Estaremos cerrados", "Volvemos a atender el jueves 31 de diciembre.", "Miércoles 30 de diciembre: cerrado", ">Cerrado<", `href="#hours"`} {
 		if !strings.Contains(home, want) {
 			t.Errorf("the page does not say %q", want)
 		}
@@ -63,6 +63,50 @@ func TestClosedDay_IsSaidEverywhere(t *testing.T) {
 	}
 	if want := "- 30-12-2026 (miércoles 30 de diciembre)"; !strings.Contains(publicsite.LLMsTxt(snap), want) {
 		t.Errorf("assistants are not told:\n%s", publicsite.LLMsTxt(snap))
+	}
+}
+
+// Closed days with no opening day between them are one notice: a Sunday that never opens neither cuts the run nor is the
+// day the place opens again. An opening day between them makes two.
+func TestClosedDays_InARowAreOneNotice(t *testing.T) {
+	snap := closedSite(
+		publicsite.HolidayItem{Date: "2026-12-31"},
+		publicsite.HolidayItem{Date: "2027-01-01", Name: "Año Nuevo"},
+		publicsite.HolidayItem{Date: "2027-01-02"},
+	)
+	home := strings.ReplaceAll(publicsite.SiteHTML(snap), "'", `"`)
+	if n := strings.Count(home, `data-notice="closed-`); n != 1 {
+		t.Fatalf("notices = %d, want 1", n)
+	}
+	for _, want := range []string{
+		`data-from="2026-12-24" data-until="2027-01-02"`,
+		"31–2", "diciembre–enero", "jueves a sábado",
+		"Del jueves 31 de diciembre al sábado 2 de enero.", "Viernes 1: Año Nuevo",
+		"Volvemos a atender el lunes 4 de enero.",
+		"Del jueves 31 de diciembre al sábado 2 de enero: cerrado",
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	preview := publicsite.RenderNoticePreview(snap, "closed-2027-01-01")
+	if preview == nil || !strings.Contains(preview.String(), "sábado 2 de enero.") {
+		t.Error("the preview of a day is not the notice that announces it")
+	}
+
+	weekend := closedSite(publicsite.HolidayItem{Date: "2027-01-02"}, publicsite.HolidayItem{Date: "2027-01-04"})
+	if home := publicsite.SiteHTML(weekend); !strings.Contains(home, "Volvemos a atender el martes 5 de enero.") {
+		t.Error("a Saturday and the Monday after it, with a Sunday that never opens between, are one run")
+	}
+	apart := closedSite(publicsite.HolidayItem{Date: "2026-12-29"}, publicsite.HolidayItem{Date: "2026-12-31"})
+	if n := strings.Count(strings.ReplaceAll(publicsite.SiteHTML(apart), "'", `"`), `data-notice="closed-`); n != 2 {
+		t.Errorf("notices with an opening day between = %d, want 2", n)
+	}
+
+	unknown := closedSite(publicsite.HolidayItem{Date: "2026-12-30", Name: "Inventario"})
+	unknown.Hours = nil
+	if strings.Contains(publicsite.SiteHTML(unknown), "Volvemos a atender") {
+		t.Error("without opening hours the site promises a day it does not know")
 	}
 }
 

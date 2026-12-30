@@ -39,9 +39,11 @@ func RenderNoticePreview(snap Snapshot, id string) *dom.Element {
 			return emptyBoard().Preview(ownNotice(n))
 		}
 	}
-	for _, d := range snap.ClosedDays() {
-		if d.NoticeID() == id {
-			return emptyBoard().Preview(closedNotice(d, ""))
+	for _, run := range snap.closedRuns() {
+		for _, d := range run {
+			if d.NoticeID() == id {
+				return emptyBoard().Preview(snap.closedNotice(run, ""))
+			}
 		}
 	}
 	return nil

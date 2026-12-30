@@ -15,8 +15,8 @@ const (
 	noticeAccept  = "Entendido"
 	noticeClose   = "Cerrar"
 	noticeAgain   = "Ver aviso"
-	closedTitle   = "Ese día estará cerrado"
-	closedReason  = "No atenderemos ese día." // when nobody typed one
+	closedTitle   = "Estaremos cerrados"
+	reopensOn     = "Volvemos a atender el "
 	closedHours   = "Cerrado"
 	closedTitleOf = "Cerrado el "
 	closedLine    = "cerrado"
@@ -81,18 +81,17 @@ func (s Snapshot) opensOn(weekday int) bool {
 
 // Name is the day as people say it: "miércoles 30 de diciembre".
 func (d ClosedDay) Name() string {
-	at, err := time.ParseDateUTC(d.Date)
-	if err != nil {
+	day, month, weekday := d.parts()
+	if month == "" {
 		return d.Date
 	}
-	_, month, day, _, _, _ := time.CivilUTC(at)
-	return fmt.Convert(weekdayNames[time.WeekdayUTC(at)]).ToLower().String() + " " + fmt.Sprint(day) + " de " + monthNames[month]
+	return weekday + " " + day + " de " + month
 }
 
 // Title is the closed day in a list: "Cerrado el miércoles 30 de diciembre".
 func (d ClosedDay) Title() string { return closedTitleOf + d.Name() }
 
-// NoticeID is the id of the notice the site makes of the day (RenderNoticePreview).
+// NoticeID names the day for RenderNoticePreview, which draws the notice that announces it.
 func (d ClosedDay) NoticeID() string { return "closed-" + d.Date }
 
 // noticeBoard is every notice of the site. hoursHref is where the opening hours are on the page; "" = nowhere. An
@@ -102,8 +101,8 @@ func noticeBoard(snap Snapshot, hoursHref string, forEditor bool) landing.Board 
 	if forEditor {
 		board.Today = snap.Today
 	}
-	for _, d := range snap.ClosedDays() {
-		board.Notices = append(board.Notices, closedNotice(d, hoursHref))
+	for _, run := range snap.closedRuns() {
+		board.Notices = append(board.Notices, snap.closedNotice(run, hoursHref))
 	}
 	for _, n := range snap.Notices {
 		if snap.Today != "" && n.Until < addDays(snap.Today, -1) {
@@ -118,23 +117,106 @@ func emptyBoard() landing.Board {
 	return landing.Board{Eyebrow: noticeEyebrow, Accept: noticeAccept, Close: noticeClose, Again: noticeAgain}
 }
 
-func closedNotice(d ClosedDay, hoursHref string) landing.Notice {
-	at, _ := time.ParseDateUTC(d.Date)
-	_, month, day, _, _, _ := time.CivilUTC(at)
-	weekday := weekdayNames[time.WeekdayUTC(at)]
+// closedRuns groups the closed days with no opening day between them: the visitor reads one notice, not one per day.
+func (s Snapshot) closedRuns() [][]ClosedDay {
+	var runs [][]ClosedDay
+	for _, d := range s.ClosedDays() {
+		if last := len(runs) - 1; last >= 0 {
+			run := runs[last]
+			if s.nextOpenDay(run[len(run)-1].Date) == d.Date {
+				runs[last] = append(run, d)
+				continue
+			}
+		}
+		runs = append(runs, []ClosedDay{d})
+	}
+	return runs
+}
+
+// nextOpenDay is the first day after day whose weekday opens; whether that day is a closed one is the caller's to know.
+func (s Snapshot) nextOpenDay(day string) string {
+	for i := 1; i <= 7; i++ {
+		next := addDays(day, i)
+		if at, err := time.ParseDateUTC(next); err == nil && s.opensOn(time.WeekdayUTC(at)) {
+			return next
+		}
+	}
+	return ""
+}
+
+// knowsHours reports whether the snapshot says which weekdays open: without it nobody can promise when it opens again.
+func (s Snapshot) knowsHours() bool {
+	for _, h := range s.Hours {
+		if h.Weekday != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// closedNotice is the notice of a run of closed days: which ones, why, and when the place opens again.
+func (s Snapshot) closedNotice(run []ClosedDay, hoursHref string) landing.Notice {
+	first, last := run[0], run[len(run)-1]
+	day, month, weekday := first.parts()
 	n := landing.Notice{
-		ID: d.NoticeID(), Shown: d.Shown,
-		Day: fmt.Sprint(day), Month: monthNames[month], Weekday: fmt.Convert(weekday).ToLower().String(),
-		Title: closedTitle, Text: d.Reason,
-		Line: weekday + " " + fmt.Sprint(day) + " de " + monthNames[month] + ": " + closedLine,
+		ID: first.NoticeID(), Shown: landing.Period{From: first.Shown.From, Until: last.Shown.Until},
+		Day: day, Month: month, Weekday: weekday,
+		Title: closedTitle, Line: capitalized(first.Name()) + ": " + closedLine,
 	}
-	if n.Text == "" {
-		n.Text = closedReason
+	var text []string
+	if len(run) > 1 {
+		lastDay, lastMonth, lastWeekday := last.parts()
+		n.ID += "-" + last.Date
+		n.Day += "–" + lastDay
+		n.Weekday += " a " + lastWeekday
+		if lastMonth != month {
+			n.Month += "–" + lastMonth
+		}
+		span := "Del " + first.Name() + " al " + last.Name()
+		n.Line = span + ": " + closedLine
+		text = append(text, span+".")
 	}
+	text = append(text, reasonsOf(run)...)
+	if reopens := s.nextOpenDay(last.Date); reopens != "" && s.knowsHours() {
+		text = append(text, reopensOn+ClosedDay{Date: reopens}.Name()+".")
+	}
+	n.Text = fmt.Convert(text).Join("\n").String()
 	if hoursHref != "" {
 		n.Link = landing.Link{Label: seeHours, Href: hoursHref}
 	}
 	return n
+}
+
+// reasonsOf are the reasons typed for the days of run: once when they share it, each with its day when they do not.
+func reasonsOf(run []ClosedDay) []string {
+	shared := true
+	for _, d := range run {
+		shared = shared && d.Reason == run[0].Reason
+	}
+	if shared {
+		if run[0].Reason == "" {
+			return nil
+		}
+		return []string{run[0].Reason}
+	}
+	var reasons []string
+	for _, d := range run {
+		if d.Reason != "" {
+			day, _, weekday := d.parts()
+			reasons = append(reasons, capitalized(weekday)+" "+day+": "+d.Reason)
+		}
+	}
+	return reasons
+}
+
+// parts is the day in pieces: "30", "diciembre", "miércoles".
+func (d ClosedDay) parts() (day, month, weekday string) {
+	at, err := time.ParseDateUTC(d.Date)
+	if err != nil {
+		return d.Date, "", ""
+	}
+	_, m, n, _, _, _ := time.CivilUTC(at)
+	return fmt.Sprint(n), monthNames[m], fmt.Convert(weekdayNames[time.WeekdayUTC(at)]).ToLower().String()
 }
 
 func ownNotice(n NoticeItem) landing.Notice {

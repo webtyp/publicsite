@@ -48,6 +48,7 @@
 | [TestSettings_AnEmptyColorShowsTheOneTheSiteHas](../tests/demo_test.go) | A colour field left empty shows the colour the site has then: the framework theme's |
 | [TestClosedDays](../tests/closed_days_test.go) | Coming holidays and closures → one closed day per date, sorted; past days, weekdays that never open and bad dates are left out |
 | [TestClosedDay_IsSaidEverywhere](../tests/closed_days_test.go) | A closure → the window, the line at the top, a «Cerrado» row in the hours, `llms.txt` and `openingHoursSpecification` for search engines all say it |
+| [TestClosedDays_InARowAreOneNotice](../tests/closed_days_test.go) | Closed days in a row → one notice with the span, the reasons and the day it opens again; an opening day between makes two; without hours, no promise |
 | [TestNotices_NoneDrawNothing](../tests/closed_days_test.go) | No closed day and no notice → neither window nor line on the page |
 | [TestNotices_InTheEditorOnlyTheOnesOfToday](../tests/closed_days_test.go) | The editor's page draws only the notices a visitor would see today |
 | [TestSnapshot_KnowsItsDay](../tests/closed_days_test.go) | A snapshot says which day it was built, for the editor and the page |

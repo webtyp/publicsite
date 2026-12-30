@@ -79,7 +79,9 @@ published by a fact: the first time is a person's decision. Whoever saved is tol
 into a `landing.Board`: a window as the visitor enters, once per visit, and a line at the top that opens it again. The page
 carries every notice with its dates and the visitor's browser shows the ones of the day, so none needs a new publish to
 appear or to leave. A closed day shows from 7 days before, also in the opening hours, `llms.txt` and
-`openingHoursSpecification`. Its reason is public exactly as typed; empty, the page says a default text.
+`openingHoursSpecification`. Closed days with no opening day between them are one notice
+(`closedRuns`), which says when the place opens again; the other lists keep one row per day. A reason is public exactly as
+typed; empty, the notice says none.
 
 **Order of the sections.** `Section.Position` has no input: the editor shows «Position 2 / 6» with «Move up» and «Move
 down» (`view.WithManualOrder`), a new section goes last, and the preview follows the section that moved. Server and
