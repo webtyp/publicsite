@@ -23,7 +23,7 @@ require (
 	webtyp.com/js v0.1.15
 	webtyp.com/json v0.5.40
 	webtyp.com/lang v0.1.31
-	webtyp.com/layout v0.4.10
+	webtyp.com/layout v0.4.11
 	webtyp.com/markdowntext v0.1.3
 	webtyp.com/model v0.3.2
 	webtyp.com/msgtype v0.1.2
