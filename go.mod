@@ -17,13 +17,13 @@ require (
 	webtyp.com/files v0.0.4
 	webtyp.com/fmt v1.0.6
 	webtyp.com/html v0.0.45
-	webtyp.com/icons v0.0.71
+	webtyp.com/icons v0.0.72
 	webtyp.com/image v0.1.43
 	webtyp.com/input v0.2.25
 	webtyp.com/js v0.1.15
 	webtyp.com/json v0.5.40
 	webtyp.com/lang v0.1.30
-	webtyp.com/layout v0.4.9
+	webtyp.com/layout v0.4.10
 	webtyp.com/markdowntext v0.1.1
 	webtyp.com/model v0.3.2
 	webtyp.com/msgtype v0.1.2
@@ -31,7 +31,7 @@ require (
 	webtyp.com/router v0.5.33
 	webtyp.com/schedule v0.0.5
 	webtyp.com/storage v0.3.0
-	webtyp.com/svg v0.3.56
+	webtyp.com/svg v0.3.57
 	webtyp.com/time v0.7.1
 	webtyp.com/unixid v0.3.10
 	webtyp.com/view v0.7.4
