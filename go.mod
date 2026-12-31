@@ -18,12 +18,12 @@ require (
 	webtyp.com/fmt v1.0.6
 	webtyp.com/html v0.0.44
 	webtyp.com/icons v0.0.69
-	webtyp.com/image v0.1.41
+	webtyp.com/image v0.1.42
 	webtyp.com/input v0.2.25
 	webtyp.com/js v0.1.15
 	webtyp.com/json v0.5.40
 	webtyp.com/lang v0.1.30
-	webtyp.com/layout v0.4.6
+	webtyp.com/layout v0.4.7
 	webtyp.com/markdowntext v0.1.0
 	webtyp.com/model v0.3.2
 	webtyp.com/msgtype v0.1.2
@@ -40,9 +40,9 @@ require (
 )
 
 require (
-	webtyp.com/await v0.1.4 // indirect
+	webtyp.com/await v0.1.5 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
-	webtyp.com/context v0.0.23 // indirect
+	webtyp.com/context v0.0.25 // indirect
 	webtyp.com/country v0.0.10 // indirect
 	webtyp.com/definitioncheck v0.0.22 // indirect
 	webtyp.com/document v0.0.7 // indirect
