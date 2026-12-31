@@ -207,7 +207,7 @@ func (f *drawerFooter) publish() {
 		&settings,
 		func(err error) {
 			if err == nil && len(settings) == 0 {
-				err = fmt.Err(textSettingsMissing)
+				err = fmt.Err(string(textSettingsMissing))
 			}
 			if err != nil {
 				f.finish(err)

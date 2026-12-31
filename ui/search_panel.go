@@ -308,7 +308,7 @@ func (p *SearchPanel) answer(label lang.Text, typed *dom.SignalString, field str
 			pasted := fmt.TrimSpace(typed.Get())
 			value := clean(pasted)
 			if value == "" && pasted != "" {
-				p.refuse(fmt.Err(label, textNotValid))
+				p.refuse(fmt.Err(string(label), string(textNotValid)))
 				return
 			}
 			typed.Set(value)
@@ -395,7 +395,7 @@ func (p *SearchPanel) save(field, saved, value string) {
 	}
 	updater, ok := p.settings.(view.Updater)
 	if p.snap.Settings.Id == "" || !ok {
-		p.refuse(fmt.Err(textSettingsMissing))
+		p.refuse(fmt.Err(string(textSettingsMissing)))
 		return
 	}
 	next := p.snap.Settings
